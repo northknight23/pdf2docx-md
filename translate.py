@@ -60,7 +60,7 @@ Dịch từng chương:
 Ghép lại:
   7. Trong tool bấm "Nhập bản dịch…", chọn thư mục này.
      Tool kiểm tra thiếu đoạn, đoạn bị rút gọn, sót tiếng Anh, từ cấm trong sổ tay,
-     ghi báo cáo {report}, rồi tạo file Word tiếng Việt và bản song ngữ.
+     ghi báo cáo {report}, rồi tạo file Word tiếng Việt.
   8. Đoạn nào còn thiếu sẽ được giữ nguyên văn và tô vàng trong bản tiếng Việt.
      Bảo Claude "dịch lại từ [#…] đến [#…]", lưu vào "{done}" rồi nhập lại (bản mới hơn được ưu tiên).
 

@@ -65,7 +65,7 @@ which `pip install` command to run).
 
 ## Translation workflow (one .md file per chapter)
 
-The **Translate with Claude** row has two buttons:
+The **Translate with Claude** row has three buttons (the third, *Auto-translate…*, is described below):
 
 1. **Export .md per chapter**: reads the PDF like the *Reflow* engine and creates a folder `<PDF name> - ban dich/`:
 
@@ -87,7 +87,6 @@ The **Translate with Claude** row has two buttons:
    for untranslated chapters, missing paragraphs, unusual length changes, possibly shortened paragraphs, paragraphs
    still in English, and banned words from the glossary. It then creates:
    - `<name> - tieng Viet.docx` (or .doc): untranslated paragraphs are kept in the original and **highlighted in yellow**;
-   - `<name> - song ngu.docx`: original (grey) and translation interleaved, for proofreading;
    - `_bao-cao-kiem-tra.md`: a per-chapter list of issues with paragraph IDs.
 
 **Replacing images**: save the new image in `anh-thay-the/` with a name that **starts with the image number**
@@ -96,6 +95,21 @@ place and width while keeping its own aspect ratio, and is scaled down if it is 
 or unnumbered images are reported.
 
 The default glossary is `so-tay-dich.md` next to `app.pyw`; edit it to apply to future exports.
+
+### Auto-translate (Claude Code CLI)
+
+Instead of uploading chapters to claude.ai one by one: click **Auto-translate…**, choose the exported folder, and pick
+a model (*opus* is better, *sonnet* is faster and uses less quota). Requires Claude Code installed and logged in once
+(`claude` → `/login`). It uses your **claude.ai plan quota**; no API key is needed.
+
+- Only paragraphs **not yet** in `da-dich/` are translated, about 2000 words per call, and each result is saved right
+  away as `da-dich/auto-<chapter>-<id>.md`. You can **Cancel** at any time; running it again continues where it stopped.
+- The system prompt is the folder's `_so-tay-dich.md` plus rules for automatic mode. Each call includes the 15
+  previously translated paragraphs as context to keep forms of address consistent.
+- Paragraphs Claude skips are re-sent (up to 2 rounds). When the usage limit is hit, the tool waits until it resets
+  and continues.
+- When done, the tool runs *Import translation* automatically to build the Word file and the check report.
+- To retranslate a paragraph: delete its line from the file in `da-dich/` (or delete the whole `auto-…` file) and run again.
 
 ## PDF content languages
 
@@ -122,6 +136,7 @@ app.pyw           GUI and entry point (double-click to open, no console)
 converter.py      conversion orchestration; runs in a separate process and reports progress through a Queue
 reflow.py         "Reflow" engine: parses the PDF into a book model and writes it to Word
 translate.py      exports one .md per chapter for translation, imports and checks translations
+autotranslate.py  translates missing paragraphs automatically with `claude -p` (Claude Code CLI)
 so-tay-dich.md    default translation glossary (forms of address, terms, style, banned words)
 pdfclean.py       detects and removes repeated page numbers/watermarks
 fonts.py          maps PDF fonts to equivalent Windows fonts

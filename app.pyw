@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""pdf2docx&md: giao diện Tkinter/ttk.
+"""PDF → Word: giao diện Tkinter/ttk.
 
 Chạy:  nhấp đúp app.pyw (chạy bằng pythonw, không hiện cửa sổ console)
        hoặc  py app.pyw  trong terminal để xem được lỗi in ra console khi cần gỡ lỗi.
@@ -26,6 +26,7 @@ try:
 except ImportError:  # thiếu thư viện → main() báo bằng hộp thoại (.pyw không có console để in lỗi)
     pymupdf = None
 
+import autotranslate
 import converter
 import i18n
 import translate
@@ -257,7 +258,14 @@ class App(tk.Tk):
         self.export_btn = self._tr(ttk.Button(f, command=self.start_export), "tr_export")
         self.export_btn.grid(row=0, column=0, padx=(0, 8))
         self.import_btn = self._tr(ttk.Button(f, command=self.start_import), "tr_import")
-        self.import_btn.grid(row=0, column=1)
+        self.import_btn.grid(row=0, column=1, padx=(0, 8))
+        self.auto_btn = self._tr(ttk.Button(f, command=self.start_auto), "tr_auto")
+        self.auto_btn.grid(row=0, column=2, padx=(0, 8))
+        self._tr(ttk.Label(f), "tr_model").grid(row=0, column=3, padx=(4, 4))
+        model = self.settings.get("claude_model")
+        self.model_cb = ttk.Combobox(f, state="readonly", width=8, values=autotranslate.MODELS)
+        self.model_cb.current(autotranslate.MODELS.index(model) if model in autotranslate.MODELS else 0)
+        self.model_cb.grid(row=0, column=4)
 
         # --- Thanh tiến trình + trạng thái ---
         f = ttk.Frame(root)
@@ -352,6 +360,8 @@ class App(tk.Tk):
         self.convert_btn.configure(state="disabled" if running else "normal")
         self.export_btn.configure(state="disabled" if running or not self.pdf else "normal")
         self.import_btn.configure(state="disabled" if running else "normal")
+        self.auto_btn.configure(state="disabled" if running else "normal")
+        self.model_cb.configure(state="disabled" if running else "readonly")
         self.cancel_btn.configure(state="normal" if running else "disabled")
 
     def error(self, key, **params):
@@ -607,18 +617,57 @@ class App(tk.Tk):
         save_settings(self.settings)
         self._launch(job, uses_word=False)
 
-    def start_import(self):
-        """Ghép bản dịch Claude trả về (trong <thư mục xuất>/da-dich) thành file Word."""
-        if self.proc is not None:
-            return
+    def _pick_export_folder(self):
+        """Hỏi thư mục đã xuất để dịch; trả về đường dẫn hợp lệ hoặc None."""
         init = self.settings.get("last_export_dir") or clean_path(self.out_dir_var.get())
         folder = filedialog.askdirectory(parent=self, title=t("dlg_pick_export"),
                                          initialdir=init or os.path.expanduser("~"), mustexist=True)
         if not folder:
-            return
+            return None
         folder = os.path.normpath(folder)
         if not translate.is_export_folder(folder):
             self.error("err_tr_not_folder", path=folder)
+            return None
+        return folder
+
+    def start_auto(self):
+        """Dịch tự động các đoạn còn thiếu bằng Claude Code CLI, xong thì ghép file Word."""
+        if self.proc is not None:
+            return
+        if not autotranslate.find_claude():
+            self.error("err_cli_missing")
+            return
+        folder = self._pick_export_folder()
+        if not folder:
+            return
+        fmt = self.fmt_var.get()
+        if fmt == "doc" and not self._word_ready():
+            return
+        try:
+            _, todo, missing, total = autotranslate.plan(folder)
+        except (OSError, ValueError, KeyError) as e:
+            self.error("err_tr_not_folder", path=f"{folder}\n\n{e}")
+            return
+        self.settings["last_export_dir"] = folder
+        model = autotranslate.MODELS[self.model_cb.current()]
+        self.settings["claude_model"] = model
+        save_settings(self.settings)
+        if not missing:
+            messagebox.showinfo(t("app_title"), t("info_cli_nothing"), parent=self)
+            return
+        if not messagebox.askyesno(t("title_confirm"), t("ask_cli_start", model=model, path=folder,
+                                                          missing=missing, total=total, chapters=len(todo)),
+                                   parent=self):
+            return
+        converter.cleanup_partials(folder)
+        self._launch({"kind": "translate", "out": folder, "fmt": fmt, "model": model}, uses_word=fmt == "doc")
+
+    def start_import(self):
+        """Ghép bản dịch Claude trả về (trong <thư mục xuất>/da-dich) thành file Word."""
+        if self.proc is not None:
+            return
+        folder = self._pick_export_folder()
+        if not folder:
             return
         fmt = self.fmt_var.get()
         if fmt == "doc" and not self._word_ready():
@@ -708,7 +757,7 @@ class App(tk.Tk):
             shown = ["• " + s for s in items[:8]]
             if len(items) > 8:
                 shown.append(t("more_warnings", n=len(items) - 8))
-            if self.job.get("kind") == "import":
+            if self.job.get("kind") in ("import", "translate"):
                 shown.append("\n" + t("tr_see_report", name=translate.REPORT_NAME))
             messagebox.showwarning(t("title_warning"),
                                    t("done_with_warnings", n=len(items), items="\n".join(shown)), parent=self)
@@ -739,6 +788,10 @@ class App(tk.Tk):
             pass
         self._stop_polling()
         proc, self.proc, self.queue = self.proc, None, None
+        if self.job.get("kind") == "translate":
+            # Dịch tự động: process con đang chạy claude.exe — kill cả cây, không để claude chạy mồ côi
+            subprocess.run(["taskkill", "/F", "/T", "/PID", str(proc.pid)], capture_output=True,
+                           creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
         proc.terminate()
         proc.join(2)
         self._kill_job_word(sweep=True)

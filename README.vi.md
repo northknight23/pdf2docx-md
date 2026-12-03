@@ -60,7 +60,7 @@ font Windows cùng kích thước ký tự (Times New Roman...) để Word khôn
 
 ## Dịch bằng Claude (mỗi chương một file .md)
 
-Dòng **Dịch bằng Claude** trong app có hai nút:
+Dòng **Dịch bằng Claude** trong app có ba nút (nút thứ ba, *Dịch tự động…*, xem mục dưới):
 
 1. **Xuất .md theo chương** — đọc PDF như engine *Liền mạch*, rồi tạo thư mục `<tên PDF> - ban dich/`:
 
@@ -82,7 +82,6 @@ Dòng **Dịch bằng Claude** trong app có hai nút:
    chương chưa dịch, đoạn bị thiếu, độ dài bất thường, đoạn có thể bị rút gọn, đoạn còn tiếng Anh,
    từ cấm trong mục **Từ cấm** của sổ tay — rồi tạo:
    - `<tên> - tieng Viet.docx` (hoặc .doc): đoạn chưa dịch giữ nguyên văn và **tô vàng**;
-   - `<tên> - song ngu.docx`: nguyên văn (chữ xám) xen kẽ bản dịch, tiện soát;
    - `_bao-cao-kiem-tra.md`: danh sách vấn đề theo từng chương, kèm mã đoạn.
 
 **Thay ảnh** (vd. tranh màu, bìa đã Việt hoá): lưu ảnh mới vào `anh-thay-the/` với tên **bắt đầu bằng số ảnh**
@@ -91,6 +90,20 @@ cũ, giữ chiều rộng cũ nhưng theo tỉ lệ của chính nó (không b�
 hỏng hoặc không rõ số đều được báo. Không sửa ảnh trong `_du-lieu/` — thư mục đó được tạo lại mỗi lần xuất.
 
 Sổ tay mặc định là `so-tay-dich.md` cạnh `app.pyw` — sửa file này để áp dụng cho các lần xuất sau.
+
+### Dịch tự động (Claude Code CLI)
+
+Thay cho việc tải từng chương lên claude.ai: bấm **Dịch tự động…**, chọn thư mục đã xuất, chọn model
+(*opus* hay hơn, *sonnet* nhanh và tốn ít hạn mức hơn). Cần cài Claude Code và đăng nhập một lần
+(`claude` → `/login`). Lệnh này dùng **hạn mức gói claude.ai**, không cần API key.
+
+- Tool chỉ dịch các đoạn **chưa có** trong `da-dich/`, mỗi lần gọi khoảng 2000 từ, và lưu ngay thành
+  `da-dich/auto-<chương>-<mã>.md`. Bấm **Huỷ** lúc nào cũng được; lần sau bấm lại thì tool dịch tiếp phần còn lại.
+- System prompt là `_so-tay-dich.md` của thư mục, cộng thêm quy tắc cho chế độ tự động. Mỗi lần gọi có gửi kèm
+  15 đoạn đã dịch ngay trước để giữ đúng xưng hô.
+- Claude bỏ sót đoạn nào thì tool gửi dịch lại (tối đa 2 lượt). Hết hạn mức thì tool chờ tới giờ mở lại rồi chạy tiếp.
+- Dịch xong, tool tự chạy bước *Nhập bản dịch* để tạo file Word và báo cáo kiểm tra.
+- Muốn dịch lại một đoạn: xoá dòng đó khỏi file trong `da-dich/` (hoặc xoá cả file `auto-…`) rồi bấm lại.
 
 ## Ngôn ngữ của nội dung PDF
 
@@ -117,6 +130,7 @@ app.pyw           giao diện + điểm chạy (nhấp đúp để mở, không 
 converter.py      điều phối chuyển đổi, chạy trong process riêng, báo tiến trình qua Queue
 reflow.py         engine "Liền mạch (để dịch)": đọc PDF thành mô hình sách + ghi ra Word
 translate.py      xuất mỗi chương một file .md để dịch, nhập bản dịch + kiểm tra
+autotranslate.py  dịch tự động các đoạn còn thiếu bằng `claude -p` (Claude Code CLI)
 so-tay-dich.md    sổ tay dịch mặc định (xưng hô, thuật ngữ, văn phong, từ cấm)
 pdfclean.py       tìm và bỏ số trang/watermark lặp lại
 fonts.py          đổi font PDF sang font Windows tương đương

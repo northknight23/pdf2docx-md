@@ -555,7 +555,7 @@ def _export_for_translation(job, rep):
 
 
 def _import_translation(job, rep):
-    """Ghép bản dịch trong <thư mục xuất>/da-dich/ thành .docx tiếng Việt + song ngữ, kèm báo cáo."""
+    """Ghép bản dịch trong <thư mục xuất>/da-dich/ thành .docx tiếng Việt, kèm báo cáo."""
     rep.status("st_importing")
     import reflow
     import translate
@@ -573,12 +573,10 @@ def _import_translation(job, rep):
     for key, params in warnings:
         rep.warn(key, **params)
 
-    vn_path, bi_path = translate.output_names(folder, m["source"])
+    vn_path, _ = translate.output_names(folder, m["source"])
     tmp = partial_paths(folder)["docx"]
     rep.progress(50, "st_saving")
     try:
-        reflow.write_docx(book, tmp, translations, bilingual=True)
-        _finish(tmp, bi_path)
         reflow.write_docx(book, tmp, translations)
         with open(os.path.join(folder, translate.REPORT_NAME), "w", encoding="utf-8") as f:
             f.write(report + "\n")
@@ -596,6 +594,23 @@ def _import_translation(job, rep):
     total = sum(len(ch["ids"]) for ch in m["chapters"])
     params = {"done": len(translations), "total": total, "imgs": book.stats["images_replaced"]}
     rep.send("done", vn_path, "st_imported_img" if params["imgs"] else "st_imported", params)
+
+
+def _auto_translate(job, rep):
+    """Dịch các đoạn còn thiếu bằng Claude Code CLI, rồi ghép luôn thành file Word."""
+    import autotranslate
+    import translate
+    folder = job["out"]
+    if not translate.is_export_folder(folder):
+        raise ConvertError("err_tr_not_folder", path=folder)
+    rep.status("st_starting")
+    try:
+        autotranslate.run(folder, job.get("model", "opus"), rep, GLOSSARY_FILE)
+    except autotranslate.CliError as e:
+        raise ConvertError(e.key, **e.params)
+    except OSError as e:
+        raise ConvertError("err_io", detail=str(e))
+    _import_translation(job, rep)
 
 
 def _convert_pdf2docx(job, rep):
@@ -676,6 +691,8 @@ def run_job(job, queue):
             _export_for_translation(job, rep)
         elif kind == "import":
             _import_translation(job, rep)
+        elif kind == "translate":
+            _auto_translate(job, rep)
         else:
             if job["engine"] == "word":
                 _convert_word(job, rep)
