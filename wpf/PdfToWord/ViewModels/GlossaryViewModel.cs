@@ -7,12 +7,14 @@ using PdfToWord.Services;
 
 namespace PdfToWord.ViewModels;
 
-/// <summary>Trang Sổ tay: sửa so-tay-dich.md của tool hoặc _so-tay-dich.md của thư mục dịch.</summary>
+/// <summary>Trang Sổ tay: sửa sổ tay của bộ truyện, sổ tay mặc định của tool, hoặc sổ tay riêng của một
+/// thư mục dịch không thuộc bộ nào. (Tập trong bộ truyện chỉ giữ bản sao của sổ tay bộ — không sửa ở đó.)</summary>
 public partial class GlossaryViewModel(MainViewModel main) : ObservableObject, IPage
 {
     public MainViewModel Main { get; } = main;
 
-    [ObservableProperty] private bool _useFolder;
+    /// <summary>"series" | "tool" | "folder"</summary>
+    [ObservableProperty] private string _mode = "";
     [ObservableProperty] private string _text = "";
     [ObservableProperty] private bool _isDirty;
     [ObservableProperty] private string _message = "";
@@ -20,32 +22,75 @@ public partial class GlossaryViewModel(MainViewModel main) : ObservableObject, I
     bool _loading;
     string _loadedPath = "";
 
-    public bool HasFolder => Main.Translate.HasFolder;
+    /// <summary>Bộ truyện của tập đang mở; nếu tập không thuộc bộ nào thì bộ đang dùng.</summary>
+    public string? SeriesDir =>
+        SeriesInfo.Find(Main.ExportFolder) ?? (SeriesInfo.IsSeries(Main.CurrentSeries) ? Main.CurrentSeries : null);
 
-    public string FilePath => UseFolder && HasFolder
-        ? Path.Combine(Main.ExportFolder, "_so-tay-dich.md")
-        : Path.Combine(Backend.AppDir, "so-tay-dich.md");
+    public bool HasSeries => SeriesDir != null;
+    public string SeriesLabel => SeriesDir is string d ? Loc.T("w_gl_series", ("name", SeriesInfo.Name(d))) : Loc.T("w_gl_series", ("name", "—"));
+
+    /// <summary>Sổ tay riêng của thư mục dịch: chỉ khi thư mục đó không thuộc bộ truyện nào.</summary>
+    public bool HasFolder => Main.Translate.HasFolder && SeriesInfo.Find(Main.ExportFolder) == null;
+
+    public bool IsSeriesMode => Mode == "series";
+
+    public string FilePath => Mode switch
+    {
+        "series" when SeriesDir != null => Path.Combine(SeriesDir, SeriesInfo.GlossaryFile),
+        "folder" when HasFolder => Path.Combine(Main.ExportFolder, "_so-tay-dich.md"),
+        _ => Path.Combine(Backend.AppDir, "so-tay-dich.md"),
+    };
+
+    string DefaultMode() => HasSeries ? "series" : "tool";
+
+    void Notify()
+    {
+        OnPropertyChanged(nameof(SeriesDir));
+        OnPropertyChanged(nameof(HasSeries));
+        OnPropertyChanged(nameof(SeriesLabel));
+        OnPropertyChanged(nameof(HasFolder));
+        OnPropertyChanged(nameof(IsSeriesMode));
+    }
 
     public void OnShown()
     {
-        OnPropertyChanged(nameof(HasFolder));
-        if (!IsDirty) Load();
+        Notify();
+        if (IsDirty) return;
+        if (Mode.Length == 0 || (Mode == "series" && !HasSeries) || (Mode == "folder" && !HasFolder))
+            Mode = DefaultMode(); // → Load()
+        else
+            Load();
     }
 
+    /// <summary>Thư mục dịch hoặc bộ truyện đang dùng đổi.</summary>
     public void OnFolderChanged()
     {
-        OnPropertyChanged(nameof(HasFolder));
-        if (!HasFolder && UseFolder && !IsDirty) UseFolder = false;
-        else if (UseFolder && !IsDirty) Load();
+        Notify();
+        if (IsDirty) return;
+        if (Mode.Length > 0) Mode = DefaultMode();
+        if (Main.CurrentPage == this) Load();
     }
 
-    partial void OnUseFolderChanging(bool value)
+    /// <summary>Từ Thư viện bấm "Sổ tay" của một bộ.</summary>
+    public void ShowSeries()
     {
-        // đổi sổ tay khi chưa lưu → hỏi trước (không huỷ được việc đổi ở đây, nên chỉ hỏi để lưu)
-        if (IsDirty && Dialogs.Confirm(Loc.T("w_ask_discard")) == false) Save();
+        Notify();
+        if (!CanLeave()) return;
+        if (Mode != "series") Mode = "series";
+        else Load();
     }
 
-    partial void OnUseFolderChanged(bool value) => Load();
+    partial void OnModeChanging(string value)
+    {
+        // Đổi sổ tay khi chưa lưu: hỏi có bỏ thay đổi không; "Không" → lưu rồi mới đổi
+        if (IsDirty && !Dialogs.Confirm(Loc.T("w_ask_discard"))) Save();
+    }
+
+    partial void OnModeChanged(string value)
+    {
+        OnPropertyChanged(nameof(IsSeriesMode));
+        Load();
+    }
 
     partial void OnTextChanged(string value)
     {

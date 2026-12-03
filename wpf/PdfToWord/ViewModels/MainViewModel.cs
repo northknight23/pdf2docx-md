@@ -30,6 +30,7 @@ public class NavItem : ObservableObject
 /// <summary>Cửa sổ chính: điều hướng + chạy job (mỗi lúc một job) + thanh trạng thái ở đáy.</summary>
 public partial class MainViewModel : ObservableObject
 {
+    public LibraryViewModel Library { get; }
     public ConvertViewModel Convert { get; }
     public TranslateViewModel Translate { get; }
     public ImagesViewModel Images { get; }
@@ -46,6 +47,12 @@ public partial class MainViewModel : ObservableObject
     // --- Dữ liệu dùng chung giữa các trang ---
     [ObservableProperty] private PdfInfo? _pdf;
     [ObservableProperty] private string _exportFolder = "";
+
+    /// <summary>Bộ truyện đang dùng: tập mới xuất vào thư mục này; trang Sổ tay mở sổ tay của bộ.</summary>
+    [ObservableProperty] private string _currentSeries = "";
+
+    /// <summary>Các thư mục bộ truyện trong thư viện (lưu ở settings.json).</summary>
+    public List<string> SeriesDirs { get; } = AppSettings.GetList("series_dirs");
 
     // --- Job đang chạy ---
     [ObservableProperty] [NotifyCanExecuteChangedFor(nameof(CancelCommand))] private bool _isBusy;
@@ -66,6 +73,7 @@ public partial class MainViewModel : ObservableObject
 
     public MainViewModel()
     {
+        Library = new LibraryViewModel(this);
         Convert = new ConvertViewModel(this);
         Translate = new TranslateViewModel(this);
         Images = new ImagesViewModel(this);
@@ -73,6 +81,7 @@ public partial class MainViewModel : ObservableObject
         Settings = new SettingsViewModel(this);
         NavItems =
         [
+            new("nav_library", "", Library),
             new("nav_convert", "", Convert),
             new("nav_translate", "", Translate),
             new("nav_glossary", "", Glossary),
@@ -80,7 +89,9 @@ public partial class MainViewModel : ObservableObject
         ];
         FooterItems = [new("nav_settings", "", Settings)];
         _exportFolder = AppSettings.Get("last_export_dir");
-        SelectedNav = NavItems[0];
+        _currentSeries = AppSettings.Get("current_series");
+        if (!SeriesInfo.IsSeries(_currentSeries)) _currentSeries = "";
+        SelectedNav = SeriesDirs.Count > 0 ? NavItems[0] : NavFor(Convert);
         Loc.Instance.LanguageChanged += RenderStatus;
         Loc.Instance.LanguageChanged += () => OnPropertyChanged(nameof(WarningsText));
         Warnings.CollectionChanged += (_, _) =>
@@ -110,16 +121,49 @@ public partial class MainViewModel : ObservableObject
         if (CurrentPage is GlossaryViewModel g && item.Page != g && !g.CanLeave())
         {
             // giữ nguyên trang Sổ tay (bấm Không ở hộp thoại bỏ thay đổi)
-            Application.Current.Dispatcher.BeginInvoke(() => { SelectedFooter = null; SelectedNav = NavItems[2]; });
+            Application.Current.Dispatcher.BeginInvoke(() => { SelectedFooter = null; SelectedNav = NavFor(g); });
             return;
         }
         CurrentPage = item.Page;
         if (item.Page is IPage page) page.OnShown();
     }
 
+    NavItem NavFor(ObservableObject page) => NavItems.Concat(FooterItems).First(n => n.Page == page);
+
+    /// <summary>Chuyển sang một trang (vd. từ Thư viện mở một tập → trang Dịch).</summary>
+    public void GoTo(ObservableObject page)
+    {
+        var item = NavFor(page);
+        if (FooterItems.Contains(item)) SelectedFooter = item; else SelectedNav = item;
+    }
+
+    public void AddSeriesDir(string dir)
+    {
+        if (SeriesDirs.Any(d => string.Equals(d, dir, StringComparison.OrdinalIgnoreCase))) return;
+        SeriesDirs.Add(dir);
+        AppSettings.SetList("series_dirs", SeriesDirs);
+    }
+
+    public void RemoveSeriesDir(string dir)
+    {
+        SeriesDirs.RemoveAll(d => string.Equals(d, dir, StringComparison.OrdinalIgnoreCase));
+        AppSettings.SetList("series_dirs", SeriesDirs);
+        if (string.Equals(CurrentSeries, dir, StringComparison.OrdinalIgnoreCase)) CurrentSeries = "";
+    }
+
+    partial void OnCurrentSeriesChanged(string value)
+    {
+        AppSettings.Set("current_series", value);
+        if (!string.IsNullOrEmpty(value)) AddSeriesDir(value);
+        Glossary.OnFolderChanged();
+        Translate.OnSeriesChanged();
+    }
+
     partial void OnExportFolderChanged(string value)
     {
         if (!string.IsNullOrEmpty(value)) AppSettings.Set("last_export_dir", value);
+        // Mở một tập nằm trong bộ truyện chưa có trong thư viện → tự thêm bộ đó vào thư viện
+        if (SeriesInfo.Find(value) is string s) AddSeriesDir(s);
         Translate.OnFolderChanged();
         Images.OnFolderChanged();
         Glossary.OnFolderChanged();

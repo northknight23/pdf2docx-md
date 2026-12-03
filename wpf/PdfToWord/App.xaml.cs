@@ -109,7 +109,7 @@ public partial class App : Application
         if (vm.Translate.Chapters.Count > 4)
         {
             // Bật "Bỏ qua" cho chương thứ 5 rồi chụp, sau đó tắt lại
-            vm.SelectedNav = vm.NavItems[1];
+            vm.GoTo(vm.Translate);
             var row = vm.Translate.Chapters[4];
             await vm.Translate.ToggleSkipCommand.ExecuteAsync(row);
             await Task.Delay(500);

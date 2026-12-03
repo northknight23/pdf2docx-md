@@ -107,6 +107,12 @@ Thay cho việc tải từng chương lên claude.ai: bấm **Dịch tự độn
 
 Giao diện kiểu Windows 11 (thanh điều hướng bên trái, sáng/tối), mã nguồn ở `wpf/`. Chuỗi ngôn ngữ lấy từ `i18n.py`.
 
+- **Thư viện**: danh sách bộ truyện. Mỗi bộ là một thư mục có `_bo-truyen.json` và sổ tay riêng
+  `_so-tay-bo-truyen.md`; mọi tập đã xuất nằm bên trong thư mục đó (sâu tối đa 3 cấp) được tự nhận, kèm tiến độ.
+  *Thêm bộ truyện…* nhận cả thư mục có sẵn (vd. nơi đang để các tập). Bộ mới có thể bắt đầu từ sổ tay mẫu
+  (`so-tay-mau.md`), từ sổ tay mặc định của tool, hoặc chép từ một bộ khác. Khi đang *dùng* một bộ, *Xuất .md* đặt tập
+  mới vào thư mục của bộ. Sổ tay `_so-tay-dich.md` trong mỗi tập chỉ là bản sao của sổ tay bộ: tool chép đè mỗi lần
+  xuất, dịch tự động hoặc nhập bản dịch (bản cũ đã sửa riêng được giữ một lần dưới tên `_so-tay-dich.ban-cu.md`).
 - **Chuyển đổi**: kéo thả PDF vào cửa sổ, chọn engine, định dạng, trang, nơi lưu.
 - **Dịch**: bảng tiến độ từng chương (số đoạn đã dịch, cảnh báo kiểm tra), xuất .md, dịch tự động, nhập bản dịch.
   Nháy đúp một chương để mở file .md của chương đó.
@@ -148,6 +154,8 @@ PdfToWord.exe     giao diện (nhấp đúp để mở) — build từ wpf/ bằ
 converter.py      điều phối chuyển đổi, chạy trong process riêng, báo tiến trình qua Queue
 reflow.py         engine "Liền mạch (để dịch)": đọc PDF thành mô hình sách + ghi ra Word
 translate.py      xuất mỗi chương một file .md để dịch, nhập bản dịch + kiểm tra
+series.py         thư viện bộ truyện: tìm bộ của một tập, sổ tay bộ, danh sách tập
+so-tay-mau.md     sổ tay mẫu cho bộ truyện mới
 autotranslate.py  dịch tự động các đoạn còn thiếu bằng `claude -p` (Claude Code CLI)
 so-tay-dich.md    sổ tay dịch mặc định (xưng hô, thuật ngữ, văn phong, từ cấm)
 pdfclean.py       tìm và bỏ số trang/watermark lặp lại

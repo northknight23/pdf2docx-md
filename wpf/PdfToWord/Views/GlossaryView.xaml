@@ -16,20 +16,26 @@
         <Border DockPanel.Dock="Top" Style="{StaticResource Card}">
             <StackPanel>
                 <DockPanel>
-                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top">
                         <Button Style="{StaticResource Accent}" Content="{s:T w_save}" Command="{Binding SaveCommand}"
                                 Padding="16,6" />
                         <Button Content="{s:T w_reload}" Command="{Binding LoadCommand}" Margin="8,0,0,0" />
                         <Button Content="{s:T w_open_editor}" Command="{Binding OpenEditorCommand}" Margin="8,0,0,0" />
                     </StackPanel>
-                    <StackPanel Orientation="Horizontal">
-                        <RadioButton GroupName="gl" Content="{s:T w_gl_tool}" Margin="0,0,16,0"
-                                     IsChecked="{Binding UseFolder, Converter={StaticResource Not}}" />
-                        <RadioButton GroupName="gl" Content="{s:T w_gl_folder}" IsChecked="{Binding UseFolder}"
-                                     IsEnabled="{Binding HasFolder}" />
-                    </StackPanel>
+                    <WrapPanel>
+                        <RadioButton GroupName="gl" Content="{Binding SeriesLabel}" Margin="0,0,16,4"
+                                     IsEnabled="{Binding HasSeries}"
+                                     IsChecked="{Binding Mode, Converter={StaticResource Eq}, ConverterParameter=series}" />
+                        <RadioButton GroupName="gl" Content="{s:T w_gl_tool}" Margin="0,0,16,4"
+                                     IsChecked="{Binding Mode, Converter={StaticResource Eq}, ConverterParameter=tool}" />
+                        <RadioButton GroupName="gl" Content="{s:T w_gl_folder}" Margin="0,0,0,4" IsEnabled="{Binding HasFolder}"
+                                     IsChecked="{Binding Mode, Converter={StaticResource Eq}, ConverterParameter=folder}" />
+                    </WrapPanel>
                 </DockPanel>
-                <TextBlock Style="{StaticResource Hint}" Text="{s:T w_gl_hint}" Margin="0,8,0,0" />
+                <TextBlock Style="{StaticResource Hint}" Text="{s:T w_gl_hint}" Margin="0,8,0,0"
+                           Visibility="{Binding IsSeriesMode, Converter={StaticResource Vis}, ConverterParameter=not}" />
+                <TextBlock Style="{StaticResource Hint}" Text="{s:T w_gl_series_note}" Margin="0,8,0,0"
+                           Visibility="{Binding IsSeriesMode, Converter={StaticResource Vis}}" />
             </StackPanel>
         </Border>
 

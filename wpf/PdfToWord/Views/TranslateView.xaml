@@ -37,7 +37,9 @@
                     <TextBlock Text="{Binding Folder}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
                                ToolTip="{Binding Folder}" />
                 </DockPanel>
-                <TextBlock Style="{StaticResource Hint}" Text="{Binding PdfText}" Margin="0,6,0,0" />
+                <TextBlock Style="{StaticResource Hint}" Text="{Binding SeriesText}" Margin="0,6,0,0"
+                           Visibility="{Binding SeriesText, Converter={StaticResource Vis}}" />
+                <TextBlock Style="{StaticResource Hint}" Text="{Binding PdfText}" Margin="0,2,0,0" TextWrapping="Wrap" />
                 <TextBlock Style="{StaticResource Hint}" Text="{Binding PagesSkippedText}" Margin="0,2,0,0"
                            Visibility="{Binding PagesSkippedText, Converter={StaticResource Vis}}" />
             </StackPanel>

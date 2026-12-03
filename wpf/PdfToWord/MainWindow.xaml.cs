@@ -32,7 +32,7 @@ public partial class MainWindow : Window
     async void OnDrop(object sender, DragEventArgs e)
     {
         if (DroppedPdf(e) is not string pdf || Vm.IsBusy) return;
-        Vm.SelectedNav = Vm.NavItems[0];
+        Vm.GoTo(Vm.Convert);
         await Vm.Convert.LoadPdfAsync(pdf);
     }
 

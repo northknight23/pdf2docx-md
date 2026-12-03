@@ -28,6 +28,18 @@ public static class AppSettings
     public static bool GetBool(string key, bool def) =>
         _data[key] is JsonValue v && v.TryGetValue<bool>(out var b) ? b : def;
 
+    public static List<string> GetList(string key) =>
+        _data[key] is JsonArray a
+            ? a.Select(x => x is JsonValue v && v.TryGetValue<string>(out var s) ? s : null)
+               .Where(s => !string.IsNullOrEmpty(s)).Select(s => s!).ToList()
+            : [];
+
+    public static void SetList(string key, IEnumerable<string> values)
+    {
+        _data[key] = new JsonArray(values.Select(v => (JsonNode)JsonValue.Create(v)!).ToArray());
+        Save();
+    }
+
     public static void Set(string key, string? value) { _data[key] = value; Save(); }
     public static void Set(string key, bool value) { _data[key] = value; Save(); }
 

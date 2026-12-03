@@ -549,8 +549,11 @@ def _export_for_translation(job, rep):
         raise ConvertError("err_tr_no_text")
     rep.progress(95, "st_exporting")
     try:
-        n = translate.export_book(book, job["out"], os.path.basename(job["pdf"]), GLOSSARY_FILE,
+        import series
+        n = translate.export_book(book, job["out"], os.path.basename(job["pdf"]),
+                                  series.glossary_for(job["out"], GLOSSARY_FILE),
                                   skip_pages=book.stats.get("skipped_pages"))
+        series.sync_volume_glossary(job["out"])  # tập thuộc bộ truyện: sổ tay = bản sao sổ tay bộ
     except OSError as e:
         raise ConvertError("err_io", detail=str(e))
     rep.send("done", job["out"], "st_exported", {"n": n, "name": os.path.basename(job["out"])})
@@ -560,10 +563,15 @@ def _import_translation(job, rep):
     """Ghép bản dịch trong <thư mục xuất>/da-dich/ thành .docx tiếng Việt, kèm báo cáo."""
     rep.status("st_importing")
     import reflow
+    import series
     import translate
     folder = job["out"]
     if not translate.is_export_folder(folder):
         raise ConvertError("err_tr_not_folder", path=folder)
+    try:
+        series.sync_volume_glossary(folder)  # mục "Từ cấm" lấy theo sổ tay bộ mới nhất
+    except OSError as e:
+        raise ConvertError("err_io", detail=str(e))
     try:
         book, m, translations, warnings, report = translate.import_folder(folder)
     except (ValueError, KeyError) as e:
@@ -607,6 +615,8 @@ def _auto_translate(job, rep):
         raise ConvertError("err_tr_not_folder", path=folder)
     rep.status("st_starting")
     try:
+        import series
+        series.sync_volume_glossary(folder)  # dịch theo sổ tay bộ mới nhất
         autotranslate.run(folder, job.get("model", "opus"), rep, GLOSSARY_FILE)
     except autotranslate.CliError as e:
         raise ConvertError(e.key, **e.params)

@@ -112,6 +112,13 @@ a model (*opus* is better, *sonnet* is faster and uses less quota). Requires Cla
 
 Windows 11 style interface (left navigation, light/dark); source in `wpf/`. UI strings come from `i18n.py`.
 
+- **Library**: your series. Each series is a folder with `_bo-truyen.json` and its own glossary
+  `_so-tay-bo-truyen.md`; every exported volume inside it (up to 3 levels deep) is picked up with its progress.
+  *Add series…* also accepts an existing folder (e.g. where your volumes already are). A new series can start from the
+  template (`so-tay-mau.md`), the tool default glossary, or a copy of another series. While a series is *in use*,
+  *Export .md* puts new volumes inside its folder. Each volume's `_so-tay-dich.md` is only a copy of the series
+  glossary: the tool overwrites it on every export, auto-translate, and import (an older, hand-edited copy is kept once
+  as `_so-tay-dich.ban-cu.md`).
 - **Convert**: drop a PDF onto the window, pick engine, format, pages, and output.
 - **Translate**: per-chapter progress table (translated paragraphs, check warnings), export .md, auto-translate,
   import. Double-click a chapter to open its .md file.
@@ -153,6 +160,8 @@ PdfToWord.exe     the app (double-click to open) — built from wpf/ by build-ex
 converter.py      conversion orchestration; runs in a separate process and reports progress through a Queue
 reflow.py         "Reflow" engine: parses the PDF into a book model and writes it to Word
 translate.py      exports one .md per chapter for translation, imports and checks translations
+series.py         series library: finds a volume's series, series glossary, volume list
+so-tay-mau.md     glossary template for new series
 autotranslate.py  translates missing paragraphs automatically with `claude -p` (Claude Code CLI)
 so-tay-dich.md    default translation glossary (forms of address, terms, style, banned words)
 pdfclean.py       detects and removes repeated page numbers/watermarks

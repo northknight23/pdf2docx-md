@@ -32,6 +32,7 @@ public partial class TranslateViewModel : ObservableObject, IPage
     [ObservableProperty] private bool _loading;
     [ObservableProperty] private string? _outputPath;
     [ObservableProperty] private string _pagesSkippedText = "";
+    [ObservableProperty] private string _seriesText = "";
 
     JsonObject? _status;
     DateTime _lastLiveRefresh = DateTime.MinValue;
@@ -62,8 +63,29 @@ public partial class TranslateViewModel : ObservableObject, IPage
         Render();
     }
 
-    void RenderPdf() =>
+    void RenderPdf()
+    {
         PdfText = Main.Pdf == null ? Loc.T("w_tr_no_pdf") : Loc.T("w_tr_pdf", ("name", Path.GetFileName(Main.Pdf.Path)));
+        if (Main.Pdf != null && ExportTarget(Main.Pdf.Path) is { } target && SeriesInfo.IsSeries(Main.CurrentSeries)
+            && SeriesInfo.IsInside(target, Main.CurrentSeries))
+            PdfText += "  ·  " + Loc.T("w_tr_export_to", ("path", target));
+        var s = SeriesInfo.Find(Folder);
+        SeriesText = !HasFolder ? "" : s != null ? Loc.T("w_tr_series", ("name", SeriesInfo.Name(s))) : Loc.T("w_tr_no_series");
+    }
+
+    public void OnSeriesChanged() => RenderPdf();
+
+    /// <summary>Thư mục xuất cho một PDF: cạnh PDF (thư mục Lưu vào) như trước; nhưng nếu đang dùng một bộ truyện
+    /// mà thư mục đó nằm ngoài bộ → xuất vào thẳng thư mục bộ truyện để tập mới thuộc bộ.</summary>
+    string? ExportTarget(string pdfPath)
+    {
+        var outDir = Main.Convert.OutDir.Trim().Trim('"');
+        if (outDir.Length == 0) outDir = Path.GetDirectoryName(pdfPath) ?? "";
+        if (outDir.Length == 0) return null;
+        var series = Main.CurrentSeries;
+        if (SeriesInfo.IsSeries(series) && !SeriesInfo.IsInside(outDir, series)) outDir = series;
+        return Path.Combine(outDir, Path.GetFileNameWithoutExtension(pdfPath) + " - ban dich");
+    }
 
     [RelayCommand]
     async Task RefreshAsync()
@@ -240,7 +262,7 @@ public partial class TranslateViewModel : ObservableObject, IPage
         var outDir = cv.ValidOutDir();
         if (outDir == null) return;
         var pdf = Main.Pdf!;
-        var folder = Path.Combine(outDir, Path.GetFileNameWithoutExtension(pdf.Path) + " - ban dich");
+        var folder = ExportTarget(pdf.Path)!;
         var manifest = Path.Combine(folder, "_du-lieu", "book.json");
         var exported = File.Exists(manifest);
         if (exported && !Dialogs.Confirm(Loc.T("ask_reexport", ("path", folder)), warning: true))

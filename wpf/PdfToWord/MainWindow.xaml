@@ -12,6 +12,7 @@
         WindowStartupLocation="CenterScreen" AllowDrop="True" Drop="OnDrop" DragOver="OnDragOver">
     <Window.Resources>
         <!-- Mỗi ViewModel trang ↔ một View -->
+        <DataTemplate DataType="{x:Type vm:LibraryViewModel}"><v:LibraryView /></DataTemplate>
         <DataTemplate DataType="{x:Type vm:ConvertViewModel}"><v:ConvertView /></DataTemplate>
         <DataTemplate DataType="{x:Type vm:TranslateViewModel}"><v:TranslateView /></DataTemplate>
         <DataTemplate DataType="{x:Type vm:ImagesViewModel}"><v:ImagesView /></DataTemplate>

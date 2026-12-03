@@ -145,7 +145,10 @@ def cmd_status(args):
         general.extend(rest)
     out_vn, _ = translate.output_names(folder, m["source"])
     active = [c for c in chapters if not c["skipped"]]
+    import series
+    sdir = series.find_series(folder)
     emit({"folder": os.path.abspath(folder), "source": m["source"], "chapters": chapters,
+          "series": {"dir": sdir, "name": series.info(sdir)["name"]} if sdir else None,
           "warnings": general, "done": sum(c["done"] for c in active),
           "total": sum(c["total"] for c in active),
           "skip_pages": m.get("skip_pages", []),
@@ -186,6 +189,34 @@ def cmd_images(args):
                        "chapter": chapter, "width": it.get("w"), "height": it.get("h")})
     emit({"images": images, "replace_dir": os.path.normpath(repl_dir), "unnamed": unnamed,
           "unknown": [os.path.basename(p) for no, p in sorted(repl.items()) if no not in numbers]})
+
+
+def cmd_library(args):
+    """library <thư mục bộ truyện …> — tóm tắt từng bộ: tên, sổ tay, các tập và tiến độ."""
+    import series
+    out = []
+    for d in args:
+        if not series.is_series(d):
+            out.append({"dir": os.path.abspath(d), "missing": True})
+            continue
+        try:
+            out.append(series.summary(d))
+        except Exception as e:
+            out.append({"dir": os.path.abspath(d), "missing": True, "detail": str(e)})
+    emit({"series": out})
+
+
+def cmd_series_create(args):
+    """series-create <thư mục> <tên> [file sổ tay ban đầu] — tạo bộ mới hoặc đánh dấu thư mục có sẵn."""
+    import series
+    folder, name = args[0], args[1]
+    src = args[2] if len(args) > 2 and args[2] else None
+    try:
+        data = series.create(folder, name, src)
+    except OSError as e:
+        return emit({"error": "err_io", "params": {"detail": str(e)}})
+    emit({"dir": os.path.abspath(folder), "name": data["name"], "glossary": os.path.normpath(series.glossary_path(folder)),
+          "volumes": len(series.volumes(folder))})
 
 
 def cmd_skip(args):
@@ -272,7 +303,7 @@ def cmd_killword(args):
 
 
 COMMANDS = {"run": cmd_run, "info": cmd_info, "status": cmd_status, "images": cmd_images, "env": cmd_env,
-            "strings": cmd_strings, "cleanup": cmd_cleanup, "skip": cmd_skip, "thumbs": cmd_thumbs, "wordpids": cmd_wordpids, "killword": cmd_killword}
+            "strings": cmd_strings, "cleanup": cmd_cleanup, "skip": cmd_skip, "thumbs": cmd_thumbs, "library": cmd_library, "series-create": cmd_series_create, "wordpids": cmd_wordpids, "killword": cmd_killword}
 
 
 def main():
