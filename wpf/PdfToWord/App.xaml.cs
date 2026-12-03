@@ -106,6 +106,27 @@ public partial class App : Application
             await Snap(pw, dir, "page_picker");
             pw.Close();
         }
+        if (vm.Translate.HasFolder && Environment.GetEnvironmentVariable("PDF2WORD_SNAPSHOT_EDITOR") is { Length: > 0 } chapter)
+        {
+            vm.GoTo(vm.Editor);
+            vm.Editor.Open(chapter, false);
+            await Task.Delay(3000);
+            await Snap(window, dir, "editor");
+            var row = vm.Editor.Rows[2];
+            row.Translation += " (SỬA THỬ)";
+            vm.Editor.Rows[3].Reviewed = true;
+            await Task.Delay(300);
+            await Snap(window, dir, "editor_dirty");
+            await vm.Editor.SaveAsync();
+            await Task.Delay(1500);
+            System.IO.File.WriteAllText(System.IO.Path.Combine(dir, "editor_after_save.txt"),
+                string.Join(Environment.NewLine, $"row2={vm.Editor.Rows[2].Translation}",
+                            $"edited={vm.Editor.Rows[2].Edited}", $"row3 reviewed={vm.Editor.Rows[3].Reviewed}",
+                            vm.Editor.ReviewedText));
+            vm.Editor.Filter = "warn";
+            await Task.Delay(500);
+            await Snap(window, dir, "editor_warn");
+        }
         if (vm.Translate.Chapters.Count > 4)
         {
             // Bật "Bỏ qua" cho chương thứ 5 rồi chụp, sau đó tắt lại

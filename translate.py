@@ -257,6 +257,39 @@ _SKIP_LINE = re.compile(r"^\s*(\[\[.*\]\]|[*\-_\s]{3,}|```.*)\s*$")
 _EN_STOP = re.compile(r"\b(the|and|of|to|was|were|you|that|with|his|her|she|he|it|is|in|for|but|had)\b")
 
 
+EDIT_NAME = "_sua-tay.md"       # trong da-dich/: chỗ sửa ở trang Biên tập — luôn thắng mọi file khác
+REVIEW_NAME = "_da-soat.json"   # mã các đoạn đã soát (trang Biên tập)
+
+
+def done_files(folder):
+    """Các file bản dịch trong da-dich/, theo thứ tự áp dụng: cũ → mới (file sau ghi đè file trước).
+    _sua-tay.md (sửa tay ở trang Biên tập) luôn áp dụng sau cùng, dù cũ hơn."""
+    done_dir = os.path.join(folder, DONE_DIR)
+    if not os.path.isdir(done_dir):
+        return []
+    files = [os.path.join(done_dir, f) for f in os.listdir(done_dir)
+             if f.lower().endswith((".md", ".markdown", ".txt"))]
+    return sorted(files, key=lambda p: (os.path.basename(p).lower() == EDIT_NAME, os.path.getmtime(p)))
+
+
+def paragraph_flags(source, translation_md, rules=()):
+    """Vấn đề của một đoạn dịch (cùng tiêu chí với báo cáo kiểm tra): danh sách (khoá, tham số).
+    source = chữ gốc thuần; translation_md = bản dịch (markdown) hoặc rỗng."""
+    if not translation_md or not translation_md.strip():
+        return [("missing", {})]
+    plain = _plain(md_to_runs(translation_md))
+    flags = []
+    if (len(_EN_STOP.findall(plain.lower())) >= 3
+            or (plain.strip() == source.strip() and (len(source.split()) >= 4 or _EN_STOP.search(source.lower())))):
+        flags.append(("english", {}))
+    if len(source.split()) >= 30 and len(plain.split()) < 0.55 * len(source.split()):
+        flags.append(("short", {}))
+    for bad, good, pat in rules:
+        if pat.search(plain):
+            flags.append(("banned", {"term": bad, "fix": good or "—"}))
+    return flags
+
+
 def load_skipped(folder):
     """Tên file các chương người dùng đánh dấu bỏ qua (không dịch, lược khỏi file Word)."""
     path = os.path.join(folder, SKIP_NAME)
@@ -440,9 +473,7 @@ def import_folder(folder):
     os.makedirs(os.path.join(folder, REPLACE_DIR), exist_ok=True)  # để người dùng biết chỗ thả ảnh mới
     width = m["id_width"]
     done_dir = os.path.join(folder, DONE_DIR)
-    files = sorted((os.path.join(done_dir, f) for f in os.listdir(done_dir)
-                    if f.lower().endswith((".md", ".markdown", ".txt"))), key=os.path.getmtime) \
-        if os.path.isdir(done_dir) else []
+    files = done_files(folder)
     md = {}
     for path in files:  # file mới hơn ghi đè file cũ hơn
         with open(path, encoding="utf-8-sig", errors="replace") as f:

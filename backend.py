@@ -219,6 +219,43 @@ def cmd_series_create(args):
           "volumes": len(series.volumes(folder))})
 
 
+def cmd_editor_load(args):
+    """editor-load <thư mục> <file chương> — các đoạn của chương cho trang Biên tập."""
+    import editor
+    import translate
+    folder, chapter = args[0], args[1]
+    if not translate.is_export_folder(folder):
+        return emit({"error": "err_tr_not_folder", "params": {"path": folder}})
+    try:
+        emit(editor.load_chapter(folder, chapter))
+    except KeyError:
+        emit({"error": "err_tr_not_folder", "params": {"path": f"{folder}\\{chapter}"}})
+
+
+def cmd_editor_save(args):
+    """editor-save <thư mục> — stdin: {"edits": {mã: markdown}, "reviewed_on": [...], "reviewed_off": [...]}"""
+    import editor
+    folder = args[0]
+    data = json.loads(sys.stdin.buffer.read().decode("utf-8-sig") or "{}")
+    try:
+        editor.save(folder, data.get("edits"), data.get("reviewed_on", ()), data.get("reviewed_off", ()))
+    except OSError as e:
+        return emit({"error": "err_io", "params": {"detail": str(e)}})
+    emit({"ok": True})
+
+
+def cmd_retranslate(args):
+    """retranslate <thư mục> <mã> <model> [ghi chú] — Claude dịch lại một đoạn; trả về bản dịch, không lưu."""
+    import autotranslate
+    import editor
+    folder, pid, model = args[0], args[1], args[2]
+    note = args[3] if len(args) > 3 else ""
+    try:
+        emit({"text": editor.retranslate(folder, pid, note, model)})
+    except autotranslate.CliError as e:
+        emit({"error": e.key, "params": e.params})
+
+
 def cmd_skip(args):
     """skip <thư mục> [tên file chương …] — đặt danh sách chương bỏ qua (không có tên nào = bỏ hết)."""
     import translate
@@ -303,7 +340,7 @@ def cmd_killword(args):
 
 
 COMMANDS = {"run": cmd_run, "info": cmd_info, "status": cmd_status, "images": cmd_images, "env": cmd_env,
-            "strings": cmd_strings, "cleanup": cmd_cleanup, "skip": cmd_skip, "thumbs": cmd_thumbs, "library": cmd_library, "series-create": cmd_series_create, "wordpids": cmd_wordpids, "killword": cmd_killword}
+            "strings": cmd_strings, "cleanup": cmd_cleanup, "skip": cmd_skip, "thumbs": cmd_thumbs, "library": cmd_library, "series-create": cmd_series_create, "editor-load": cmd_editor_load, "editor-save": cmd_editor_save, "retranslate": cmd_retranslate, "wordpids": cmd_wordpids, "killword": cmd_killword}
 
 
 def main():

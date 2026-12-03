@@ -10,19 +10,38 @@ public static class Dialogs
 {
     static Window? Owner => Application.Current?.MainWindow;
 
-    public static void Error(string key, JsonObject? p = null) =>
+    /// <summary>Chỉ dùng khi tự kiểm tra: hộp thoại không hiện ra mà ghi vào đây (Confirm trả về true).</summary>
+    public static Action<string>? Sink { get; set; }
+
+    static bool Sunk(string kind, string text)
+    {
+        if (Sink == null) return false;
+        Sink($"[{kind}] {text}");
+        return true;
+    }
+
+    public static void Error(string key, JsonObject? p = null)
+    {
+        if (Sunk("error", Loc.T(key, p))) return;
         MessageBox.Show(Owner!, Loc.T(key, p), Loc.T("title_error"), MessageBoxButton.OK, MessageBoxImage.Error);
+    }
 
     public static void Error(BackendException e) => Error(e.Key, e.Params);
 
-    public static void Info(string text) =>
+    public static void Info(string text)
+    {
+        if (Sunk("info", text)) return;
         MessageBox.Show(Owner!, text, Loc.T("app_title"), MessageBoxButton.OK, MessageBoxImage.Information);
+    }
 
-    public static void Warn(string text) =>
+    public static void Warn(string text)
+    {
+        if (Sunk("warn", text)) return;
         MessageBox.Show(Owner!, text, Loc.T("title_warning"), MessageBoxButton.OK, MessageBoxImage.Warning);
+    }
 
     public static bool Confirm(string text, bool warning = false) =>
-        MessageBox.Show(Owner!, text, Loc.T("title_confirm"), MessageBoxButton.YesNo,
+        Sunk("confirm", text) || MessageBox.Show(Owner!, text, Loc.T("title_confirm"), MessageBoxButton.YesNo,
                         warning ? MessageBoxImage.Warning : MessageBoxImage.Question) == MessageBoxResult.Yes;
 
     public static string? PickPdf(string initialDir)

@@ -35,6 +35,7 @@ public partial class MainViewModel : ObservableObject
     public TranslateViewModel Translate { get; }
     public ImagesViewModel Images { get; }
     public GlossaryViewModel Glossary { get; }
+    public EditorViewModel Editor { get; }
     public SettingsViewModel Settings { get; }
 
     public List<NavItem> NavItems { get; }
@@ -78,12 +79,14 @@ public partial class MainViewModel : ObservableObject
         Translate = new TranslateViewModel(this);
         Images = new ImagesViewModel(this);
         Glossary = new GlossaryViewModel(this);
+        Editor = new EditorViewModel(this);
         Settings = new SettingsViewModel(this);
         NavItems =
         [
             new("nav_library", "", Library),
             new("nav_convert", "", Convert),
             new("nav_translate", "", Translate),
+            new("nav_editor", "", Editor),
             new("nav_glossary", "", Glossary),
             new("nav_images", "", Images),
         ];
@@ -118,10 +121,11 @@ public partial class MainViewModel : ObservableObject
 
     void Navigate(NavItem item)
     {
-        if (CurrentPage is GlossaryViewModel g && item.Page != g && !g.CanLeave())
+        if (CurrentPage is IGuardedPage g && item.Page != CurrentPage && !g.CanLeave())
         {
-            // giữ nguyên trang Sổ tay (bấm Không ở hộp thoại bỏ thay đổi)
-            Application.Current.Dispatcher.BeginInvoke(() => { SelectedFooter = null; SelectedNav = NavFor(g); });
+            // giữ nguyên trang đang có thay đổi chưa lưu (bấm Không ở hộp thoại bỏ thay đổi)
+            var stay = NavFor(CurrentPage);
+            Application.Current.Dispatcher.BeginInvoke(() => GoTo(stay.Page));
             return;
         }
         CurrentPage = item.Page;
@@ -275,6 +279,18 @@ public partial class MainViewModel : ObservableObject
         {
             error = new JsonObject { ["key"] = e.Key, ["params"] = e.Params.DeepClone() };
         }
+        catch (Exception e)
+        {
+            // Lỗi ngoài dự kiến (Python thoát ngay khi nhận job, tin nhắn hỏng…): dừng job, dọn file tạm,
+            // báo lỗi — và quan trọng là KHÔNG để app kẹt ở trạng thái "đang chạy".
+            handle?.Kill();
+            error = new JsonObject
+            {
+                ["key"] = "err_unexpected", ["params"] = new JsonObject { ["detail"] = $"{e.GetType().Name}: {e.Message}" },
+            };
+            if (job["out"]?.GetValue<string>() is string outPath)
+                try { await Backend.CallAsync("cleanup", outPath); } catch (Exception) { /* dọn được bao nhiêu thì dọn */ }
+        }
         finally
         {
             _job = null;
@@ -414,7 +430,7 @@ public partial class MainViewModel : ObservableObject
             if (!Dialogs.Confirm(Loc.T("ask_quit_running"), warning: true)) return false;
             await CancelAsync();
         }
-        return Glossary.CanLeave();
+        return Glossary.CanLeave() && Editor.CanLeave();
     }
 }
 

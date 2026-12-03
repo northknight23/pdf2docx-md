@@ -78,11 +78,22 @@ public static class Backend
     /// ct bị huỷ → kill Python, OperationCanceledException.</summary>
     public static Task<JsonObject> CallAsync(params string[] args) => CallAsync(args, null, CancellationToken.None);
 
-    public static async Task<JsonObject> CallAsync(string[] args, TimeSpan? timeout, CancellationToken ct)
+    /// <summary>Như CallAsync, kèm dữ liệu gửi vào stdin (UTF-8).</summary>
+    public static Task<JsonObject> CallWithInputAsync(string[] args, string input) =>
+        CallAsync(args, null, CancellationToken.None, input);
+
+    public static async Task<JsonObject> CallAsync(string[] args, TimeSpan? timeout, CancellationToken ct,
+                                                  string? input = null)
     {
         using var p = Start(args);
         using var timeoutCts = new CancellationTokenSource(timeout ?? DefaultTimeout);
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(ct, timeoutCts.Token);
+        if (input != null)
+        {
+            // Ghi dạng byte UTF-8 (không phụ thuộc bảng mã mặc định của stdin)
+            var bytes = Encoding.UTF8.GetBytes(input);
+            await p.StandardInput.BaseStream.WriteAsync(bytes, linked.Token);
+        }
         p.StandardInput.Close();
         var errTask = p.StandardError.ReadToEndAsync(linked.Token);
         var outTask = p.StandardOutput.ReadToEndAsync(linked.Token);

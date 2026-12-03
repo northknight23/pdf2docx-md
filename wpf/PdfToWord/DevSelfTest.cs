@@ -27,6 +27,7 @@ static class DevSelfTest
     public static async Task RunAsync(MainViewModel vm, string dir, string pdf)
     {
         Directory.CreateDirectory(dir);
+        Dialogs.Sink = s => Say("dialog " + s.Replace('\n', ' '));
         try
         {
             await vm.Convert.LoadPdfAsync(pdf);
@@ -34,6 +35,8 @@ static class DevSelfTest
             await CancelTest(vm, dir, "reflow", "doc", 1, 40, waitFor: "word_pid");
             await TimeoutTest(pdf, dir);
             await RefreshRaceTest(vm);
+            await BrokenBackendTest(vm, dir);
+            LanguageComboTest(vm);
         }
         catch (Exception e)
         {
@@ -117,6 +120,40 @@ static class DevSelfTest
         {
             Check(true, "cancellation raised OperationCanceledException");
         }
+    }
+
+    /// <summary>Lỗi 1: "Lệnh Python" trỏ tới một chương trình không phải Python → job phải báo lỗi và
+    /// IsBusy phải trở về false (trước đây kẹt ở "đang chạy").</summary>
+    static async Task BrokenBackendTest(MainViewModel vm, string dir)
+    {
+        Say("--- broken backend test");
+        var saved = Backend.PythonCommand;
+        foreach (var exe in new[] { "whoami.exe", "hostname.exe" })
+        {
+            Backend.PythonCommand = exe;
+            vm.Convert.Engine = "reflow";
+            vm.Convert.Fmt = "docx";
+            vm.Convert.OutDir = dir;
+            vm.Convert.OutName = $"broken-{DateTime.Now:HHmmssfff}.docx";
+            var run = vm.Convert.ConvertCommand.ExecuteAsync(null);
+            var done = await Task.WhenAny(run, Task.Delay(TimeSpan.FromSeconds(60))) == run;
+            Check(done, $"{exe}: job finished (no hang)");
+            Check(!vm.IsBusy, $"{exe}: IsBusy false afterwards");
+            Say($"{exe}: status = {vm.StatusText}");
+        }
+        Backend.PythonCommand = saved;
+    }
+
+    /// <summary>Lỗi 2: đổi ngôn ngữ thì ô Ngôn ngữ không được trống.</summary>
+    static void LanguageComboTest(MainViewModel vm)
+    {
+        Say("--- language combo test");
+        var before = vm.Settings.Lang;
+        vm.Settings.Lang = "en";
+        Check(vm.Settings.Lang == "en" && Loc.Instance.Lang == "en", $"switched to en (Lang={vm.Settings.Lang}, Loc={Loc.Instance.Lang})");
+        Check(vm.Settings.Languages.Any(l => l.Value == vm.Settings.Lang), "selected language is in the list");
+        vm.Settings.Lang = before;
+        Check(vm.Settings.Lang == before && Loc.Instance.Lang == before, $"switched back to {before}");
     }
 
     /// <summary>Gọi làm mới nhiều lần chồng nhau: chỉ kết quả cuối được dùng, ảnh không bị nhân đôi.</summary>

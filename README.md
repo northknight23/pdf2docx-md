@@ -127,6 +127,12 @@ Windows 11 style interface (left navigation, light/dark); source in `wpf/`. UI s
     **before translating**: changing the list later renumbers paragraph IDs.
   - **Skip chapters**: tick the *Skip* column — the chapter is not translated (auto-translate included), not checked,
     and left out of the Word file. Stored in the folder's `_bo-qua.txt`; safe with existing translations.
+- **Editor**: review chapter by chapter, one row per paragraph *original ↔ translation*; edit in place, tick
+  *Reviewed*, filter to paragraphs with warnings / not reviewed, search. *Retranslate…* sends just that paragraph to
+  Claude with your note (e.g. "more natural"); the result appears in the box for you to check before saving. Manual
+  edits are stored in `da-dich/_sua-tay.md` and **always win** over other translations (auto-translate or files Claude
+  returns later); reviewed paragraphs are stored in `_da-soat.json`. Double-click a chapter on the Translate page to
+  open it here.
 - **Glossary**: edit the default glossary or the translation folder's glossary (Ctrl+S to save).
 - **Images**: drop a new image onto the original; it is copied into `anh-thay-the/` with the right number
   (an older replacement goes to the Recycle Bin).
@@ -160,6 +166,7 @@ PdfToWord.exe     the app (double-click to open) — built from wpf/ by build-ex
 converter.py      conversion orchestration; runs in a separate process and reports progress through a Queue
 reflow.py         "Reflow" engine: parses the PDF into a book model and writes it to Word
 translate.py      exports one .md per chapter for translation, imports and checks translations
+editor.py         Editor page: chapter original ↔ translation, manual edits, retranslate one paragraph
 series.py         series library: finds a volume's series, series glossary, volume list
 so-tay-mau.md     glossary template for new series
 autotranslate.py  translates missing paragraphs automatically with `claude -p` (Claude Code CLI)

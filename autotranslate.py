@@ -78,11 +78,7 @@ def _source_lines(folder, chapter):
 
 def existing_translations(folder):
     """{mã: markdown đã dịch} từ mọi file trong da-dich/ (file mới hơn thắng)."""
-    done_dir = os.path.join(folder, translate.DONE_DIR)
-    if not os.path.isdir(done_dir):
-        return {}
-    files = sorted((os.path.join(done_dir, f) for f in os.listdir(done_dir)
-                    if f.lower().endswith((".md", ".markdown", ".txt"))), key=os.path.getmtime)
+    files = translate.done_files(folder)
     md = {}
     for path in files:
         with open(path, encoding="utf-8-sig", errors="replace") as f:

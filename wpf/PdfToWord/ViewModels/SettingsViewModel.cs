@@ -43,7 +43,10 @@ public partial class SettingsViewModel : ObservableObject, IPage
 
     void RenderLists()
     {
+        // Thay danh sách nguồn có thể làm ComboBox đẩy null về Lang/Theme → giữ lại rồi đặt lại
+        var lang = Loc.Instance.Lang;
         Languages = Loc.Instance.Languages.Select(kv => new Choice(kv.Key, kv.Value)).ToList();
+        Lang = lang;
         var theme = Theme;
         Themes =
         [
@@ -55,7 +58,7 @@ public partial class SettingsViewModel : ObservableObject, IPage
 
     partial void OnLangChanged(string value)
     {
-        if (value == null) return;
+        if (value == null || value == Loc.Instance.Lang) return; // tránh vòng lặp: SetLang → RenderLists → Lang
         Loc.Instance.SetLang(value);
         AppSettings.Set("lang", value);
     }

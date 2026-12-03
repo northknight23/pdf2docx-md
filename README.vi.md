@@ -121,6 +121,11 @@ Giao diện kiểu Windows 11 (thanh điều hướng bên trái, sáng/tối), 
     đổi danh sách trang sau đó sẽ đánh lại mã đoạn.
   - **Bỏ qua chương**: tick cột *Bỏ qua* — chương đó không dịch (kể cả dịch tự động), không kiểm tra, và bị lược hẳn
     khỏi file Word. Lưu trong `_bo-qua.txt` của thư mục dịch; an toàn với bản dịch đã có.
+- **Biên tập**: soát từng chương, mỗi đoạn một dòng *gốc ↔ bản dịch*; sửa trực tiếp, đánh dấu *Đã soát*, lọc đoạn
+  có cảnh báo / chưa soát, tìm chữ. *Dịch lại…* gửi riêng đoạn đó cho Claude kèm ghi chú (vd. "tự nhiên hơn"),
+  kết quả hiện vào ô để bạn xem rồi mới lưu. Chỗ sửa tay lưu ở `da-dich/_sua-tay.md` và **luôn thắng** mọi bản dịch
+  khác (kể cả dịch tự động hay file Claude trả về sau); đoạn đã soát lưu ở `_da-soat.json`. Nháy đúp một chương ở
+  trang Dịch để mở thẳng chương đó.
 - **Sổ tay**: sửa sổ tay mặc định hoặc sổ tay của thư mục dịch (Ctrl+S để lưu).
 - **Ảnh thay thế**: kéo ảnh mới thả vào ô của ảnh gốc; ảnh được chép vào `anh-thay-the/` đúng số
   (ảnh thay cũ được đưa vào Thùng rác).
@@ -154,6 +159,7 @@ PdfToWord.exe     giao diện (nhấp đúp để mở) — build từ wpf/ bằ
 converter.py      điều phối chuyển đổi, chạy trong process riêng, báo tiến trình qua Queue
 reflow.py         engine "Liền mạch (để dịch)": đọc PDF thành mô hình sách + ghi ra Word
 translate.py      xuất mỗi chương một file .md để dịch, nhập bản dịch + kiểm tra
+editor.py         trang Biên tập: đọc chương gốc ↔ dịch, lưu sửa tay, dịch lại một đoạn
 series.py         thư viện bộ truyện: tìm bộ của một tập, sổ tay bộ, danh sách tập
 so-tay-mau.md     sổ tay mẫu cho bộ truyện mới
 autotranslate.py  dịch tự động các đoạn còn thiếu bằng `claude -p` (Claude Code CLI)

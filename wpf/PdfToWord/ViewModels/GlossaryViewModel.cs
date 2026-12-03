@@ -9,7 +9,7 @@ namespace PdfToWord.ViewModels;
 
 /// <summary>Trang Sổ tay: sửa sổ tay của bộ truyện, sổ tay mặc định của tool, hoặc sổ tay riêng của một
 /// thư mục dịch không thuộc bộ nào. (Tập trong bộ truyện chỉ giữ bản sao của sổ tay bộ — không sửa ở đó.)</summary>
-public partial class GlossaryViewModel(MainViewModel main) : ObservableObject, IPage
+public partial class GlossaryViewModel(MainViewModel main) : ObservableObject, IPage, IGuardedPage
 {
     public MainViewModel Main { get; } = main;
 

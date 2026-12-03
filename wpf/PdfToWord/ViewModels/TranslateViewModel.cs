@@ -357,6 +357,9 @@ public partial class TranslateViewModel : ObservableObject, IPage
     [RelayCommand]
     void OpenChapter(ChapterRow? row)
     {
-        if (row != null) Dialogs.Reveal(Path.Combine(Folder, row.File));
+        if (row == null) return;
+        // Nháy đúp một chương → mở ở trang Biên tập (chương có cảnh báo: chỉ hiện đoạn có cảnh báo)
+        Main.Editor.Open(row.File, row.HasWarnings);
+        Main.GoTo(Main.Editor);
     }
 }
