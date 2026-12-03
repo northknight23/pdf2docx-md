@@ -1,0 +1,344 @@
+using System.Collections.ObjectModel;
+using System.IO;
+using System.Text.Json.Nodes;
+using System.Windows;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using PdfToWord.Services;
+
+namespace PdfToWord.ViewModels;
+
+public record PdfInfo(string Path, int Pages, long Size, bool HasText, string Png);
+
+/// <summary>Một mục trên thanh điều hướng; nhãn tự đổi theo ngôn ngữ.</summary>
+public class NavItem : ObservableObject
+{
+    public NavItem(string key, string glyph, ObservableObject page)
+    {
+        Key = key;
+        Glyph = glyph;
+        Page = page;
+        Loc.Instance.LanguageChanged += () => OnPropertyChanged(nameof(Label));
+    }
+
+    public string Key { get; }
+    public string Glyph { get; }
+    public ObservableObject Page { get; }
+    public string Label => Loc.T(Key);
+}
+
+/// <summary>Cửa sổ chính: điều hướng + chạy job (mỗi lúc một job) + thanh trạng thái ở đáy.</summary>
+public partial class MainViewModel : ObservableObject
+{
+    public ConvertViewModel Convert { get; }
+    public TranslateViewModel Translate { get; }
+    public ImagesViewModel Images { get; }
+    public GlossaryViewModel Glossary { get; }
+    public SettingsViewModel Settings { get; }
+
+    public List<NavItem> NavItems { get; }
+    public List<NavItem> FooterItems { get; }
+
+    [ObservableProperty] private NavItem? _selectedNav;
+    [ObservableProperty] private NavItem? _selectedFooter;
+    [ObservableProperty] private ObservableObject? _currentPage;
+
+    // --- Dữ liệu dùng chung giữa các trang ---
+    [ObservableProperty] private PdfInfo? _pdf;
+    [ObservableProperty] private string _exportFolder = "";
+
+    // --- Job đang chạy ---
+    [ObservableProperty] [NotifyCanExecuteChangedFor(nameof(CancelCommand))] private bool _isBusy;
+    [ObservableProperty] private double _progress;
+    [ObservableProperty] private bool _isIndeterminate;
+    [ObservableProperty] private string _statusText = "";
+    [ObservableProperty] private string? _donePath;
+    public ObservableCollection<string> Warnings { get; } = [];
+    public string WarningsText => Loc.T("w_warnings", ("n", Warnings.Count));
+    public bool HasWarnings => Warnings.Count > 0;
+
+    string _statusKey = "st_ready";
+    JsonObject? _statusParams;
+    double? _statusPct;
+    JobHandle? _job;
+    JsonObject? _jobSpec;
+    HashSet<int>? _wordBefore;
+    List<(string key, JsonObject p)> _warnRaw = [];
+
+    public MainViewModel()
+    {
+        Convert = new ConvertViewModel(this);
+        Translate = new TranslateViewModel(this);
+        Images = new ImagesViewModel(this);
+        Glossary = new GlossaryViewModel(this);
+        Settings = new SettingsViewModel(this);
+        NavItems =
+        [
+            new("nav_convert", "", Convert),
+            new("nav_translate", "", Translate),
+            new("nav_glossary", "", Glossary),
+            new("nav_images", "", Images),
+        ];
+        FooterItems = [new("nav_settings", "", Settings)];
+        _exportFolder = AppSettings.Get("last_export_dir");
+        SelectedNav = NavItems[0];
+        Loc.Instance.LanguageChanged += RenderStatus;
+        Loc.Instance.LanguageChanged += () => OnPropertyChanged(nameof(WarningsText));
+        Warnings.CollectionChanged += (_, _) =>
+        {
+            OnPropertyChanged(nameof(WarningsText));
+            OnPropertyChanged(nameof(HasWarnings));
+        };
+        RenderStatus();
+    }
+
+    partial void OnSelectedNavChanged(NavItem? value)
+    {
+        if (value == null) return;
+        SelectedFooter = null;
+        Navigate(value);
+    }
+
+    partial void OnSelectedFooterChanged(NavItem? value)
+    {
+        if (value == null) return;
+        SelectedNav = null;
+        Navigate(value);
+    }
+
+    void Navigate(NavItem item)
+    {
+        if (CurrentPage is GlossaryViewModel g && item.Page != g && !g.CanLeave())
+        {
+            // giữ nguyên trang Sổ tay (bấm Không ở hộp thoại bỏ thay đổi)
+            Application.Current.Dispatcher.BeginInvoke(() => { SelectedFooter = null; SelectedNav = NavItems[2]; });
+            return;
+        }
+        CurrentPage = item.Page;
+        if (item.Page is IPage page) page.OnShown();
+    }
+
+    partial void OnExportFolderChanged(string value)
+    {
+        if (!string.IsNullOrEmpty(value)) AppSettings.Set("last_export_dir", value);
+        Translate.OnFolderChanged();
+        Images.OnFolderChanged();
+        Glossary.OnFolderChanged();
+    }
+
+    // ------------------------------------------------------------------
+    // Trạng thái
+    // ------------------------------------------------------------------
+
+    void SetStatus(string key, JsonObject? p = null, double? pct = null)
+    {
+        _statusKey = key;
+        _statusParams = p;
+        _statusPct = pct;
+        RenderStatus();
+    }
+
+    void RenderStatus()
+    {
+        var text = Loc.T(_statusKey, _statusParams);
+        StatusText = _statusPct is double pct
+            ? Loc.T("st_pct", ("text", text), ("pct", (int)Math.Round(pct)))
+            : text;
+    }
+
+    // ------------------------------------------------------------------
+    // Chạy job
+    // ------------------------------------------------------------------
+
+    public bool EnsureIdle()
+    {
+        if (!IsBusy) return true;
+        Dialogs.Warn(Loc.T("w_busy"));
+        return false;
+    }
+
+    /// <summary>Chạy job; trả về tin nhắn "done" hoặc null nếu lỗi/huỷ. Lỗi đã được báo bằng hộp thoại.</summary>
+    public async Task<JsonObject?> RunJobAsync(JsonObject job, bool usesWord)
+    {
+        if (!EnsureIdle()) return null;
+        IsBusy = true;
+        DonePath = null;
+        Warnings.Clear();
+        _warnRaw = [];
+        Progress = 0;
+        IsIndeterminate = true;
+        SetStatus("st_starting");
+        _jobSpec = job;
+        _wordBefore = null;
+        JsonObject? done = null, error = null;
+        try
+        {
+            if (usesWord)
+            {
+                try { _wordBefore = PidSet(await Backend.CallAsync("wordpids")); }
+                catch (BackendException) { _wordBefore = []; }
+            }
+            var tcs = new TaskCompletionSource();
+            _job = Backend.StartJob(job, msg => Application.Current.Dispatcher.Invoke(() =>
+            {
+                switch (msg["type"]?.GetValue<string>())
+                {
+                    case "progress":
+                        IsIndeterminate = false;
+                        Progress = msg["pct"]!.GetValue<double>();
+                        SetStatus(Key(msg), Params(msg), Progress);
+                        break;
+                    case "status":
+                        IsIndeterminate = true;
+                        SetStatus(Key(msg), Params(msg));
+                        break;
+                    case "warn":
+                        _warnRaw.Add((Key(msg), Params(msg)));
+                        Warnings.Add(Loc.T(Key(msg), Params(msg)));
+                        break;
+                    case "word_pid":
+                        _job?.WordPids.Add(msg["pid"]!.GetValue<int>());
+                        break;
+                    case "done":
+                        done = msg;
+                        break;
+                    case "error":
+                        error = msg;
+                        break;
+                }
+                JobMessage?.Invoke(msg);
+            }));
+            await _job.Completion;
+        }
+        catch (BackendException e)
+        {
+            error = new JsonObject { ["key"] = e.Key, ["params"] = e.Params.DeepClone() };
+        }
+        var cancelled = _job?.Cancelled == true;
+        _job = null;
+        IsBusy = false;
+        IsIndeterminate = false;
+
+        if (cancelled)
+            return null;
+        if (done != null)
+        {
+            FinishOk(done);
+            return done;
+        }
+        if (usesWord) await KillJobWordAsync(sweep: true);
+        Progress = 0;
+        SetStatus("st_failed");
+        var err = error ?? new JsonObject { ["key"] = "err_unexpected" };
+        Dialogs.Error(Key(err), Params(err));
+        return null;
+    }
+
+    /// <summary>Tin nhắn của job đang chạy (vd. trang Dịch làm mới bảng chương khi đang dịch tự động).</summary>
+    public event Action<JsonObject>? JobMessage;
+
+    static string Key(JsonObject m) => m["key"]?.GetValue<string>() ?? "";
+    static JsonObject Params(JsonObject m) => m["params"] as JsonObject ?? [];
+
+    static HashSet<int> PidSet(JsonObject o) =>
+        o["pids"] is JsonArray a ? a.Select(x => x!.GetValue<int>()).ToHashSet() : [];
+
+    void FinishOk(JsonObject done)
+    {
+        var path = done["path"]?.GetValue<string>() ?? "";
+        var p = Params(done).DeepClone().AsObject();
+        p["name"] ??= Path.GetFileName(path);
+        Progress = 100;
+        DonePath = path;
+        SetStatus(done["key"]?.GetValue<string>() ?? "st_done", p);
+        if (Warnings.Count > 0)
+        {
+            var items = string.Join("\n", Warnings.Take(15).Select(w => "• " + w));
+            if (Warnings.Count > 15) items += "\n" + Loc.T("more_warnings", ("n", Warnings.Count - 15));
+            var text = Loc.T("done_with_warnings", ("n", Warnings.Count), ("items", items));
+            if (_jobSpec?["kind"]?.GetValue<string>() is "import" or "translate")
+                text += "\n\n" + Loc.T("tr_see_report", ("name", "_bao-cao-kiem-tra.md"));
+            Dialogs.Warn(text);
+        }
+    }
+
+    [RelayCommand(CanExecute = nameof(IsBusy))]
+    async Task CancelAsync()
+    {
+        if (_job == null) return;
+        var job = _job;
+        SetStatus("st_cancelling");
+        job.Kill();
+        await job.Completion;
+        await KillJobWordAsync(sweep: true);
+        var outPath = _jobSpec?["out"]?.GetValue<string>();
+        if (outPath != null)
+        {
+            try
+            {
+                var r = await Backend.CallAsync("cleanup", outPath);
+                if (r["failed"] is JsonArray { Count: > 0 } failed)
+                    Dialogs.Warn(Loc.T("cleanup_failed", ("items", string.Join("\n", failed))));
+            }
+            catch (BackendException) { }
+        }
+        Progress = 0;
+        IsIndeterminate = false;
+        SetStatus("st_cancelled");
+        if (_wordBefore != null)
+        {
+            // DCOM có thể vẫn đang bật Word lúc kill → kiểm tra lại sau vài giây
+            var before = _wordBefore;
+            await Task.Delay(3000);
+            await KillNewWordAsync(before);
+        }
+    }
+
+    async Task KillJobWordAsync(bool sweep)
+    {
+        var pids = _job?.WordPids.ToList() ?? [];
+        if (pids.Count > 0)
+            try { await Backend.CallAsync(["killword", .. pids.Select(p => p.ToString())]); } catch { }
+        if (sweep && _wordBefore != null) await KillNewWordAsync(_wordBefore);
+    }
+
+    static async Task KillNewWordAsync(HashSet<int> before)
+    {
+        try
+        {
+            var now = PidSet(await Backend.CallAsync("wordpids"));
+            var extra = now.Except(before).Select(p => p.ToString()).ToArray();
+            if (extra.Length > 0) await Backend.CallAsync(["killword", .. extra]);
+        }
+        catch (BackendException) { }
+    }
+
+    [RelayCommand]
+    void OpenDone()
+    {
+        if (DonePath != null) Dialogs.Reveal(DonePath);
+    }
+
+    [RelayCommand]
+    void ShowWarnings()
+    {
+        if (Warnings.Count > 0) Dialogs.Warn(string.Join("\n", Warnings.Select(w => "• " + w)));
+    }
+
+    /// <summary>Đóng cửa sổ khi đang chạy: hỏi, huỷ job rồi mới thoát.</summary>
+    public async Task<bool> TryCloseAsync()
+    {
+        if (IsBusy)
+        {
+            if (!Dialogs.Confirm(Loc.T("ask_quit_running"), warning: true)) return false;
+            await CancelAsync();
+        }
+        return Glossary.CanLeave();
+    }
+}
+
+/// <summary>Trang muốn biết khi nào được hiển thị (để làm mới dữ liệu).</summary>
+public interface IPage
+{
+    void OnShown();
+}

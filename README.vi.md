@@ -105,6 +105,29 @@ Thay cho việc tải từng chương lên claude.ai: bấm **Dịch tự độn
 - Dịch xong, tool tự chạy bước *Nhập bản dịch* để tạo file Word và báo cáo kiểm tra.
 - Muốn dịch lại một đoạn: xoá dòng đó khỏi file trong `da-dich/` (hoặc xoá cả file `auto-…`) rồi bấm lại.
 
+## Giao diện WPF (bản mới, đang thử nghiệm)
+
+Thư mục `wpf/` là giao diện mới kiểu Windows 11 (thanh điều hướng bên trái, sáng/tối), viết bằng C# WPF (.NET 10).
+Mọi xử lý vẫn do Python làm qua `backend.py`, nên kết quả giống hệt `app.pyw`; hai giao diện dùng chung `settings.json`
+và chuỗi ngôn ngữ trong `i18n.py`. `app.pyw` vẫn dùng được như cũ.
+
+- **Chuyển đổi**: kéo thả PDF vào cửa sổ, chọn engine, định dạng, trang, nơi lưu.
+- **Dịch**: bảng tiến độ từng chương (số đoạn đã dịch, cảnh báo kiểm tra), xuất .md, dịch tự động, nhập bản dịch.
+  Nháy đúp một chương để mở file .md của chương đó.
+- **Sổ tay**: sửa sổ tay mặc định hoặc sổ tay của thư mục dịch (Ctrl+S để lưu).
+- **Ảnh thay thế**: kéo ảnh mới thả vào ô của ảnh gốc; ảnh được chép vào `anh-thay-the/` đúng số
+  (ảnh thay cũ được đưa vào Thùng rác).
+- **Cài đặt**: ngôn ngữ, sáng/tối, model mặc định, lệnh Python, kiểm tra môi trường.
+
+Chạy (cần .NET 10 SDK):
+
+```
+dotnet run --project wpf/PdfToWord
+```
+
+Hoặc mở `wpf/PdfToWord.sln` bằng Visual Studio rồi bấm F5. Giao diện nằm trong `wpf/PdfToWord/Views/*.xaml`
+(sửa được bằng trình thiết kế của Visual Studio), logic trong `ViewModels/`.
+
 ## Ngôn ngữ của nội dung PDF
 
 Nội dung PDF tiếng Anh, Việt, Nhật, Trung... đều chuyển được vì văn bản là Unicode — ngôn ngữ giao diện
@@ -133,6 +156,8 @@ translate.py      xuất mỗi chương một file .md để dịch, nhập bả
 autotranslate.py  dịch tự động các đoạn còn thiếu bằng `claude -p` (Claude Code CLI)
 so-tay-dich.md    sổ tay dịch mặc định (xưng hô, thuật ngữ, văn phong, từ cấm)
 pdfclean.py       tìm và bỏ số trang/watermark lặp lại
+backend.py        cầu nối cho giao diện WPF: chạy job và trả kết quả dạng JSON
+wpf/              giao diện WPF (C#, .NET 10)
 fonts.py          đổi font PDF sang font Windows tương đương
 i18n.py           chuỗi giao diện đa ngôn ngữ (thêm ngôn ngữ = thêm 1 khoá vào STRINGS)
 requirements.txt

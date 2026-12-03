@@ -1,0 +1,72 @@
+﻿<Window x:Class="PdfToWord.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:s="clr-namespace:PdfToWord.Services"
+        xmlns:vm="clr-namespace:PdfToWord.ViewModels"
+        xmlns:v="clr-namespace:PdfToWord.Views"
+        mc:Ignorable="d"
+        d:DataContext="{d:DesignInstance vm:MainViewModel}"
+        Title="{s:T app_title}" Width="1080" Height="740" MinWidth="860" MinHeight="560"
+        WindowStartupLocation="CenterScreen" AllowDrop="True" Drop="OnDrop" DragOver="OnDragOver">
+    <Window.Resources>
+        <!-- Mỗi ViewModel trang ↔ một View -->
+        <DataTemplate DataType="{x:Type vm:ConvertViewModel}"><v:ConvertView /></DataTemplate>
+        <DataTemplate DataType="{x:Type vm:TranslateViewModel}"><v:TranslateView /></DataTemplate>
+        <DataTemplate DataType="{x:Type vm:ImagesViewModel}"><v:ImagesView /></DataTemplate>
+        <DataTemplate DataType="{x:Type vm:GlossaryViewModel}"><v:GlossaryView /></DataTemplate>
+        <DataTemplate DataType="{x:Type vm:SettingsViewModel}"><v:SettingsView /></DataTemplate>
+
+        <DataTemplate x:Key="NavTemplate" DataType="{x:Type vm:NavItem}">
+            <StackPanel Orientation="Horizontal" Margin="4,6">
+                <TextBlock Style="{StaticResource Icon}" Text="{Binding Glyph}" Margin="0,0,14,0" />
+                <TextBlock Text="{Binding Label}" VerticalAlignment="Center" />
+            </StackPanel>
+        </DataTemplate>
+    </Window.Resources>
+
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="210" />
+            <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <!-- Thanh điều hướng bên trái -->
+        <DockPanel Grid.Column="0" Grid.Row="0" Margin="8,12,4,8">
+            <ListBox DockPanel.Dock="Bottom" ItemsSource="{Binding FooterItems}"
+                     SelectedItem="{Binding SelectedFooter}" ItemTemplate="{StaticResource NavTemplate}"
+                     Background="Transparent" BorderThickness="0" />
+            <ListBox ItemsSource="{Binding NavItems}" SelectedItem="{Binding SelectedNav}"
+                     ItemTemplate="{StaticResource NavTemplate}" Background="Transparent" BorderThickness="0" />
+        </DockPanel>
+
+        <!-- Nội dung trang -->
+        <ContentControl Grid.Column="1" Grid.Row="0" Content="{Binding CurrentPage}" Margin="16,16,24,8"
+                        Focusable="False" />
+
+        <!-- Thanh trạng thái: luôn thấy tiến độ dù đang ở trang nào -->
+        <Border Grid.Row="1" Grid.ColumnSpan="2" BorderThickness="0,1,0,0"
+                BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" Padding="16,8">
+            <DockPanel LastChildFill="True">
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                    <Button Content="{Binding WarningsText}" Command="{Binding ShowWarningsCommand}" Margin="8,0,0,0"
+                            Visibility="{Binding HasWarnings, Converter={StaticResource Vis}}" />
+                    <Button Content="{s:T open_folder}" Command="{Binding OpenDoneCommand}" Margin="8,0,0,0"
+                            Visibility="{Binding DonePath, Converter={StaticResource Vis}}" />
+                    <Button Content="{s:T cancel}" Command="{Binding CancelCommand}" Margin="8,0,0,0"
+                            Visibility="{Binding IsBusy, Converter={StaticResource Vis}}" />
+                </StackPanel>
+                <ProgressBar DockPanel.Dock="Right" Width="260" Height="4" Margin="16,0,0,0" Maximum="100"
+                             Value="{Binding Progress}" IsIndeterminate="{Binding IsIndeterminate}"
+                             Visibility="{Binding IsBusy, Converter={StaticResource Vis}}" />
+                <TextBlock Text="{Binding StatusText}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                           ToolTip="{Binding StatusText}" />
+            </DockPanel>
+        </Border>
+    </Grid>
+</Window>

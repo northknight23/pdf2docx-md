@@ -1,0 +1,250 @@
+# -*- coding: utf-8 -*-
+"""Cầu nối cho giao diện WPF: gọi phần xử lý Python qua dòng lệnh, trả kết quả dạng JSON.
+
+    py backend.py run              job JSON đọc từ stdin; mỗi tin nhắn tiến độ là một dòng JSON trên stdout
+    py backend.py info <pdf> <png> thông tin PDF + ảnh trang 1 (ghi ra file png)
+    py backend.py status <thư mục> tiến độ dịch từng chương + cảnh báo kiểm tra
+    py backend.py images <thư mục> danh sách ảnh gốc / ảnh thay thế
+    py backend.py env              môi trường: Python, thư viện thiếu, Word, Claude Code
+    py backend.py strings          chuỗi giao diện (i18n.STRINGS)
+    py backend.py cleanup <out>    xoá file dở dang sau khi Huỷ
+    py backend.py wordpids         PID các Word tự động hoá đang chạy
+    py backend.py killword <pid>…  kill các WINWORD.EXE đó
+
+Tin nhắn của lệnh `run` (một JSON mỗi dòng):
+    {"type": "progress", "pct": 42.0, "key": "st_reflow", "params": {...}}
+    {"type": "status", "key": ..., "params": {...}}
+    {"type": "warn", "key": ..., "params": {...}}
+    {"type": "word_pid", "pid": 1234}
+    {"type": "done", "path": ..., "key": "st_done", "params": {...}}
+    {"type": "error", "key": ..., "params": {...}}
+Các lệnh khác in đúng một dòng JSON; lỗi có khoá i18n → {"error": key, "params": {...}}.
+"""
+
+import json
+import os
+import sys
+
+APP_DIR = os.path.dirname(os.path.abspath(__file__))
+if APP_DIR not in sys.path:
+    sys.path.insert(0, APP_DIR)
+
+_out = None  # stdout thật (chỉ dành cho JSON); stdout của Python trỏ sang stderr
+
+
+def _claim_stdout():
+    """Thư viện (pdf2docx, logging) có thể in ra stdout → làm hỏng dòng JSON.
+    Giữ một bản sao của stdout cho JSON, còn fd 1 và sys.stdout trỏ sang stderr."""
+    global _out
+    sys.stdout.flush()
+    fd = os.dup(1)
+    os.dup2(2, 1)
+    _out = open(fd, "w", encoding="utf-8", newline="\n", buffering=1)
+    sys.stdout = sys.stderr
+
+
+def emit(obj):
+    _out.write(json.dumps(obj, ensure_ascii=False, default=str) + "\n")
+    _out.flush()
+
+
+class _JsonQueue:
+    """Thay cho multiprocessing.Queue của converter.run_job: mỗi put() in một dòng JSON."""
+
+    def put(self, msg):
+        kind = msg[0]
+        if kind == "progress":
+            emit({"type": kind, "pct": msg[1], "key": msg[2], "params": msg[3]})
+        elif kind in ("status", "warn", "error"):
+            emit({"type": kind, "key": msg[1], "params": msg[2] if len(msg) > 2 else {}})
+        elif kind == "word_pid":
+            emit({"type": kind, "pid": msg[1]})
+        elif kind == "done":
+            emit({"type": kind, "path": msg[1], "key": msg[2] if len(msg) > 2 else "st_done",
+                  "params": msg[3] if len(msg) > 3 else {}})
+        else:
+            emit({"type": kind, "data": list(msg[1:])})
+
+
+# ---------------------------------------------------------------------------
+
+def cmd_run(_args):
+    import converter
+    job = json.loads(sys.stdin.buffer.read().decode("utf-8-sig"))
+    if job.get("kind", "convert") in ("convert", "export") and not job.get("page_count") and job.get("pdf"):
+        import pymupdf
+        with pymupdf.open(job["pdf"]) as d:
+            job["page_count"] = d.page_count
+    converter.cleanup_partials(job["out"])  # file tạm sót lại từ lần chạy bị gián đoạn trước
+    converter.run_job(job, _JsonQueue())
+
+
+def cmd_info(args):
+    from converter import ConvertError
+    import pymupdf
+    path, png = args[0], args[1]
+    try:
+        if not os.path.isfile(path):
+            raise ConvertError("err_pdf_not_found", path=path)
+        try:
+            doc = pymupdf.open(path)
+        except Exception as e:
+            raise ConvertError("err_pdf_broken", detail=str(e))
+        try:
+            if not doc.is_pdf:
+                raise ConvertError("err_not_pdf", path=path)
+            if doc.needs_pass:
+                raise ConvertError("err_pdf_password")
+            n = doc.page_count
+            if n == 0:
+                raise ConvertError("err_pdf_broken", detail="0 pages")
+            # Lấy mẫu 12 trang rải đều cả cuốn (light novel mở đầu bằng nhiều trang tranh màu)
+            sample = sorted({round(i * (n - 1) / 11) for i in range(12)}) if n > 12 else range(n)
+            has_text = any(doc[i].get_text("text").strip() for i in sample)
+            page = doc[0]
+            zoom = min(360 / page.rect.width, 480 / page.rect.height)
+            page.get_pixmap(matrix=pymupdf.Matrix(zoom, zoom), alpha=False).save(png)
+            title = (doc.metadata or {}).get("title") or ""
+        except ConvertError:
+            raise
+        except Exception as e:
+            raise ConvertError("err_pdf_broken", detail=str(e))
+        finally:
+            doc.close()
+    except ConvertError as e:
+        return emit({"error": e.key, "params": e.params})
+    emit({"path": os.path.abspath(path), "pages": n, "size": os.path.getsize(path),
+          "has_text": has_text, "png": png, "title": title})
+
+
+def cmd_status(args):
+    import translate
+    folder = args[0]
+    if not translate.is_export_folder(folder):
+        return emit({"error": "err_tr_not_folder", "params": {"path": folder}})
+    try:
+        _, m, translations, warnings, _ = translate.import_folder(folder)
+    except Exception as e:
+        return emit({"error": "err_tr_not_folder", "params": {"path": folder, "detail": str(e)}})
+    chapters, general = [], []
+    by_title = {}
+    for key, params in warnings:
+        if "chapter" in params:
+            by_title.setdefault(params["chapter"], []).append({"key": key, "params": params})
+        else:
+            general.append({"key": key, "params": params})
+    for ch in m["chapters"]:
+        ids = ch["ids"]
+        chapters.append({"title": ch["title"], "file": ch["file"], "total": len(ids),
+                         "done": sum(1 for i in ids if i in translations),
+                         "warnings": by_title.pop(ch["title"], [])})
+    for rest in by_title.values():
+        general.extend(rest)
+    out_vn, _ = translate.output_names(folder, m["source"])
+    emit({"folder": os.path.abspath(folder), "source": m["source"], "chapters": chapters,
+          "warnings": general, "done": sum(c["done"] for c in chapters),
+          "total": sum(c["total"] for c in chapters),
+          "report": os.path.join(folder, translate.REPORT_NAME),
+          "glossary": os.path.join(folder, translate.GLOSSARY_NAME),
+          "output": out_vn if os.path.isfile(out_vn) else None})
+
+
+def cmd_images(args):
+    import translate
+    folder = args[0]
+    if not translate.is_export_folder(folder):
+        return emit({"error": "err_tr_not_folder", "params": {"path": folder}})
+    with open(os.path.join(folder, translate.DATA_DIR, "book.json"), encoding="utf-8") as f:
+        m = json.load(f)
+    repl_dir = os.path.join(folder, translate.REPLACE_DIR)
+    repl, unnamed = {}, []
+    if os.path.isdir(repl_dir):
+        files = sorted((f for f in os.listdir(repl_dir) if f.lower().endswith(translate.IMG_EXTS)),
+                       key=lambda f: os.path.getmtime(os.path.join(repl_dir, f)))
+        for f in files:  # trùng số → file mới hơn thắng (giống lúc nhập)
+            no = translate._image_number(f)
+            if no is None:
+                unnamed.append(f)
+            else:
+                repl[no] = os.path.normpath(os.path.join(repl_dir, f))
+    images, numbers = [], set()
+    chapter = ""
+    for it in m["items"]:
+        if it.get("heading"):
+            chapter = translate._plain(it.get("runs", [])) or chapter
+        if it["type"] != "image":
+            continue
+        numbers.add(it["no"])
+        path = os.path.normpath(os.path.join(folder, it["path"])) if "path" in it else os.path.join(folder, translate.DATA_DIR,
+                                                                                  it["file"])
+        images.append({"no": it["no"], "orig": path, "replacement": repl.get(it["no"]),
+                       "chapter": chapter, "width": it.get("w"), "height": it.get("h")})
+    emit({"images": images, "replace_dir": os.path.normpath(repl_dir), "unnamed": unnamed,
+          "unknown": [os.path.basename(p) for no, p in sorted(repl.items()) if no not in numbers]})
+
+
+def cmd_env(_args):
+    import importlib.util
+    missing = [pip for mod, pip in (("pdf2docx", "pdf2docx"), ("pymupdf", "pymupdf"), ("docx", "python-docx"),
+                                    ("win32com", "pywin32"))
+               if importlib.util.find_spec(mod) is None]
+    info = {"python": sys.version.split()[0], "executable": sys.executable, "app_dir": APP_DIR,
+            "missing": missing, "word": False, "claude": None,
+            "glossary": os.path.join(APP_DIR, "so-tay-dich.md")}
+    try:
+        import converter
+        info["word"] = converter.pywin32_available() and converter.word_installed()
+    except Exception:
+        pass
+    try:
+        import autotranslate
+        info["claude"] = autotranslate.find_claude()
+        info["models"] = list(autotranslate.MODELS)
+    except Exception:
+        pass
+    emit(info)
+
+
+def cmd_strings(_args):
+    import i18n
+    emit({"default": i18n.DEFAULT_LANG, "fallback": i18n.FALLBACK_LANG, "strings": i18n.STRINGS})
+
+
+def cmd_cleanup(args):
+    import converter
+    emit({"failed": converter.cleanup_partials(args[0])})
+
+
+def cmd_wordpids(_args):
+    import converter
+    emit({"pids": sorted(converter.word_automation_pids())})
+
+
+def cmd_killword(args):
+    import converter
+    converter.kill_word([int(a) for a in args])
+    emit({"ok": True})
+
+
+COMMANDS = {"run": cmd_run, "info": cmd_info, "status": cmd_status, "images": cmd_images, "env": cmd_env,
+            "strings": cmd_strings, "cleanup": cmd_cleanup, "wordpids": cmd_wordpids, "killword": cmd_killword}
+
+
+def main():
+    _claim_stdout()
+    if len(sys.argv) < 2 or sys.argv[1] not in COMMANDS:
+        emit({"error": "err_unexpected", "params": {"detail": "usage: backend.py " + "|".join(COMMANDS)}})
+        return 2
+    try:
+        COMMANDS[sys.argv[1]](sys.argv[2:])
+    except Exception as e:
+        import traceback
+        traceback.print_exc()
+        emit({"type": "error", "error": "err_unexpected", "key": "err_unexpected",
+              "params": {"detail": f"{type(e).__name__}: {e}"}})
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

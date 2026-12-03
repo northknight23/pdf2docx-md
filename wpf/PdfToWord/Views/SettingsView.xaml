@@ -1,0 +1,87 @@
+<UserControl x:Class="PdfToWord.Views.SettingsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:s="clr-namespace:PdfToWord.Services"
+             xmlns:vm="clr-namespace:PdfToWord.ViewModels"
+             mc:Ignorable="d" d:DesignWidth="820" d:DesignHeight="640"
+             d:DataContext="{d:DesignInstance vm:SettingsViewModel}">
+    <UserControl.Resources>
+        <Style x:Key="Row" TargetType="DockPanel">
+            <Setter Property="Margin" Value="0,0,0,0" />
+        </Style>
+    </UserControl.Resources>
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="0,0,4,0">
+            <TextBlock Style="{StaticResource PageTitle}" Text="{s:T nav_settings}" />
+
+            <Border Style="{StaticResource Card}">
+                <DockPanel>
+                    <ComboBox DockPanel.Dock="Right" Width="200" ItemsSource="{Binding Languages}"
+                              DisplayMemberPath="Label" SelectedValuePath="Value" SelectedValue="{Binding Lang}" />
+                    <TextBlock Style="{StaticResource Label}" Text="{s:T w_set_lang}" />
+                </DockPanel>
+            </Border>
+            <Border Style="{StaticResource Card}">
+                <DockPanel>
+                    <ComboBox DockPanel.Dock="Right" Width="200" ItemsSource="{Binding Themes}"
+                              DisplayMemberPath="Label" SelectedValuePath="Value" SelectedValue="{Binding Theme}" />
+                    <TextBlock Style="{StaticResource Label}" Text="{s:T w_set_theme}" />
+                </DockPanel>
+            </Border>
+            <Border Style="{StaticResource Card}">
+                <DockPanel>
+                    <ComboBox DockPanel.Dock="Right" Width="200" ItemsSource="{Binding Main.Translate.Models}"
+                              SelectedItem="{Binding Main.Translate.Model}" />
+                    <TextBlock Style="{StaticResource Label}" Text="{s:T w_set_model}" />
+                </DockPanel>
+            </Border>
+            <Border Style="{StaticResource Card}">
+                <StackPanel>
+                    <DockPanel>
+                        <TextBox DockPanel.Dock="Right" Width="320" Text="{Binding PythonCommand, UpdateSourceTrigger=LostFocus}" />
+                        <TextBlock Style="{StaticResource Label}" Text="{s:T w_set_python}" />
+                    </DockPanel>
+                    <TextBlock Style="{StaticResource Hint}" Text="{s:T w_set_python_hint}" Margin="0,6,0,0" />
+                </StackPanel>
+            </Border>
+
+            <DockPanel Margin="0,16,0,8">
+                <Button DockPanel.Dock="Right" Content="{s:T w_refresh}" Command="{Binding CheckEnvCommand}" />
+                <TextBlock Text="{s:T w_env}" FontSize="18" FontWeight="SemiBold" VerticalAlignment="Center" />
+            </DockPanel>
+            <Border Style="{StaticResource Card}">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="160" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <Grid.Resources>
+                        <Style TargetType="TextBlock">
+                            <Setter Property="Margin" Value="0,4" />
+                            <Setter Property="TextWrapping" Value="Wrap" />
+                        </Style>
+                    </Grid.Resources>
+                    <TextBlock Grid.Row="0" Text="{s:T w_env_python}" />
+                    <TextBlock Grid.Row="0" Grid.Column="1" Text="{Binding EnvPython}" />
+                    <TextBlock Grid.Row="1" Text="{s:T w_env_libs}" />
+                    <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding EnvLibs}" />
+                    <TextBlock Grid.Row="2" Text="{s:T w_env_word}" />
+                    <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding EnvWord}" />
+                    <TextBlock Grid.Row="3" Text="{s:T w_env_claude}" />
+                    <TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding EnvClaude}" />
+                    <TextBlock Grid.Row="4" Text="{s:T w_env_app_dir}" />
+                    <TextBlock Grid.Row="4" Grid.Column="1" Text="{Binding EnvAppDir}" />
+                </Grid>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

@@ -2,3 +2,7 @@ __pycache__/
 *.pyc
 # per-user settings (recent folders, language)
 settings.json
+# WPF build output
+wpf/**/bin/
+wpf/**/obj/
+wpf/.vs/

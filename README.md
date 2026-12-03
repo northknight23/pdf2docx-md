@@ -111,6 +111,29 @@ a model (*opus* is better, *sonnet* is faster and uses less quota). Requires Cla
 - When done, the tool runs *Import translation* automatically to build the Word file and the check report.
 - To retranslate a paragraph: delete its line from the file in `da-dich/` (or delete the whole `auto-…` file) and run again.
 
+## WPF interface (new, experimental)
+
+The `wpf/` folder is a new Windows 11 style interface (left navigation, light/dark) written in C# WPF (.NET 10).
+All processing is still done by Python through `backend.py`, so results match `app.pyw`; both interfaces share
+`settings.json` and the strings in `i18n.py`. `app.pyw` still works as before.
+
+- **Convert**: drop a PDF onto the window, pick engine, format, pages, and output.
+- **Translate**: per-chapter progress table (translated paragraphs, check warnings), export .md, auto-translate,
+  import. Double-click a chapter to open its .md file.
+- **Glossary**: edit the default glossary or the translation folder's glossary (Ctrl+S to save).
+- **Images**: drop a new image onto the original; it is copied into `anh-thay-the/` with the right number
+  (an older replacement goes to the Recycle Bin).
+- **Settings**: language, light/dark, default model, Python command, environment check.
+
+Run (requires the .NET 10 SDK):
+
+```
+dotnet run --project wpf/PdfToWord
+```
+
+Or open `wpf/PdfToWord.sln` in Visual Studio and press F5. Layout lives in `wpf/PdfToWord/Views/*.xaml`
+(editable in the Visual Studio designer), logic in `ViewModels/`.
+
 ## PDF content languages
 
 English, Vietnamese, Japanese, Chinese, and other Unicode text all convert; the interface language does not affect
@@ -139,6 +162,8 @@ translate.py      exports one .md per chapter for translation, imports and check
 autotranslate.py  translates missing paragraphs automatically with `claude -p` (Claude Code CLI)
 so-tay-dich.md    default translation glossary (forms of address, terms, style, banned words)
 pdfclean.py       detects and removes repeated page numbers/watermarks
+backend.py        bridge for the WPF interface: runs jobs and returns JSON
+wpf/              WPF interface (C#, .NET 10)
 fonts.py          maps PDF fonts to equivalent Windows fonts
 i18n.py           UI strings (add a language = add one key to STRINGS)
 requirements.txt
