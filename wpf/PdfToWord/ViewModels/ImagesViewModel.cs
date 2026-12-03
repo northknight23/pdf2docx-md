@@ -46,29 +46,49 @@ public partial class ImagesViewModel(MainViewModel main) : ObservableObject, IPa
         Cards.Clear();
     }
 
+    CancellationTokenSource? _refreshCts;
+
     [RelayCommand]
     async Task RefreshAsync()
     {
+        // Lần làm mới mới nhất thắng (mở trang + thay ảnh có thể gọi chồng nhau → tránh ảnh bị nhân đôi)
+        _refreshCts?.Cancel();
+        var cts = _refreshCts = new CancellationTokenSource();
         OnPropertyChanged(nameof(HasFolder));
-        Cards.Clear();
-        Notes = "";
-        if (!HasFolder) { IsEmpty = false; return; }
+        if (!HasFolder)
+        {
+            Cards.Clear();
+            Notes = "";
+            IsEmpty = false;
+            return;
+        }
         Loading = true;
         JsonObject r;
+        List<ImageCard> cards;
         try
         {
-            r = await Backend.CallAsync("images", Main.ExportFolder);
+            r = await Backend.CallAsync(["images", Main.ExportFolder], null, cts.Token);
+            cards = await Task.Run(() => r["images"]!.AsArray().Select(n => new ImageCard(
+                n!["no"]!.GetValue<int>(), n["orig"]!.GetValue<string>(), n["replacement"]?.GetValue<string>(),
+                n["chapter"]?.GetValue<string>() ?? "")).ToList(), cts.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            return;
         }
         catch (BackendException e)
         {
-            Loading = false;
-            Dialogs.Error(e);
+            if (cts == _refreshCts)
+            {
+                Loading = false;
+                Dialogs.Error(e);
+            }
             return;
         }
+        if (cts != _refreshCts) return;
         _replaceDir = r["replace_dir"]!.GetValue<string>();
-        var cards = await Task.Run(() => r["images"]!.AsArray().Select(n => new ImageCard(
-            n!["no"]!.GetValue<int>(), n["orig"]!.GetValue<string>(), n["replacement"]?.GetValue<string>(),
-            n["chapter"]?.GetValue<string>() ?? "")).ToList());
+        // Chỉ thay danh sách khi đã có kết quả đầy đủ — không Clear() trước rồi chờ
+        Cards.Clear();
         foreach (var c in cards) Cards.Add(c);
         var notes = new List<string>();
         if (r["unnamed"] is JsonArray { Count: > 0 } un)

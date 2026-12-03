@@ -2,7 +2,7 @@
 
 **English** · [Tiếng Việt](README.vi.md)
 
-A Windows desktop app (Python + Tkinter) that converts PDF files into editable Word documents (.docx or .doc),
+A Windows desktop app (WPF front end + Python backend) that converts PDF files into editable Word documents (.docx or .doc),
 and splits books into one Markdown file per chapter so they can be translated with an AI assistant and merged back
 into Word.
 
@@ -22,7 +22,7 @@ into Word.
 - **Responsive UI**: conversion runs in a separate process with live progress, page-range selection, and a Cancel
   button that stops immediately, deletes the partial file, and closes any background Word instance the app opened.
 - **PDF preview**: shows page 1, page count, file size, and warns when no text layer is found (likely a scanned PDF).
-- **Bilingual interface** (English / Vietnamese), switchable at runtime. Language, last folders, engine, and options are
+- **Bilingual interface** (English / Vietnamese) and light/dark theme, switchable on the Settings page. Language, last folders, engine, and options are
   remembered in `settings.json`.
 
 ## Requirements
@@ -38,17 +38,14 @@ Dependencies: `pdf2docx`, `pymupdf`, `pywin32`.
 
 ## Run
 
-**Double-click `app.pyw`** to open the app without a console window.
-For a desktop icon: right-click `app.pyw` → *Show more options* → *Send to* → *Desktop (create shortcut)*.
+**Double-click `PdfToWord.exe`** (next to `backend.py`). For a desktop icon: right-click `PdfToWord.exe` →
+*Show more options* → *Send to* → *Desktop (create shortcut)*.
 
-To see errors in a console while debugging:
+`PdfToWord.exe` must stay in the tool folder (or a subfolder) so it can find `backend.py`. It runs Python with `py`;
+to use another Python, enter the path to `python.exe` under **Settings → Python command**. Missing libraries are
+reported with the `pip install` command to run. Requires the .NET 10 Desktop Runtime.
 
-```
-py app.pyw
-```
-
-Because `.pyw` has no console, every error is shown in a dialog, including missing libraries (the app tells you
-which `pip install` command to run).
+After changing the interface code, rebuild the exe by double-clicking `build-exe.cmd` (requires the .NET 10 SDK).
 
 ## Usage
 
@@ -65,7 +62,7 @@ which `pip install` command to run).
 
 ## Translation workflow (one .md file per chapter)
 
-The **Translate with Claude** row has three buttons (the third, *Auto-translate…*, is described below):
+The **Translate** page has three main buttons (*Auto-translate…* is described below) and a per-chapter progress table:
 
 1. **Export .md per chapter**: reads the PDF like the *Reflow* engine and creates a folder `<PDF name> - ban dich/`:
 
@@ -94,7 +91,7 @@ The **Translate with Claude** row has three buttons (the third, *Auto-translate�
 place and width while keeping its own aspect ratio, and is scaled down if it is wider than the page. Wrong, broken,
 or unnumbered images are reported.
 
-The default glossary is `so-tay-dich.md` next to `app.pyw`; edit it to apply to future exports.
+The default glossary is `so-tay-dich.md` next to `backend.py`; edit it on the **Glossary** page to apply to future exports.
 
 ### Auto-translate (Claude Code CLI)
 
@@ -111,28 +108,25 @@ a model (*opus* is better, *sonnet* is faster and uses less quota). Requires Cla
 - When done, the tool runs *Import translation* automatically to build the Word file and the check report.
 - To retranslate a paragraph: delete its line from the file in `da-dich/` (or delete the whole `auto-…` file) and run again.
 
-## WPF interface (new, experimental)
+## Interface pages
 
-The `wpf/` folder is a new Windows 11 style interface (left navigation, light/dark) written in C# WPF (.NET 10).
-All processing is still done by Python through `backend.py`, so results match `app.pyw`; both interfaces share
-`settings.json` and the strings in `i18n.py`. `app.pyw` still works as before.
+Windows 11 style interface (left navigation, light/dark); source in `wpf/`. UI strings come from `i18n.py`.
 
 - **Convert**: drop a PDF onto the window, pick engine, format, pages, and output.
 - **Translate**: per-chapter progress table (translated paragraphs, check warnings), export .md, auto-translate,
   import. Double-click a chapter to open its .md file.
+  - **Step 0 – Choose pages**: *Export .md per chapter* opens a grid of page thumbnails; click pages (Shift for a range)
+    or type `1-4, 150` to drop them. Dropped pages are left out of the .md files and the Word file. Choose them
+    **before translating**: changing the list later renumbers paragraph IDs.
+  - **Skip chapters**: tick the *Skip* column — the chapter is not translated (auto-translate included), not checked,
+    and left out of the Word file. Stored in the folder's `_bo-qua.txt`; safe with existing translations.
 - **Glossary**: edit the default glossary or the translation folder's glossary (Ctrl+S to save).
 - **Images**: drop a new image onto the original; it is copied into `anh-thay-the/` with the right number
   (an older replacement goes to the Recycle Bin).
 - **Settings**: language, light/dark, default model, Python command, environment check.
 
-Run (requires the .NET 10 SDK):
-
-```
-dotnet run --project wpf/PdfToWord
-```
-
-Or open `wpf/PdfToWord.sln` in Visual Studio and press F5. Layout lives in `wpf/PdfToWord/Views/*.xaml`
-(editable in the Visual Studio designer), logic in `ViewModels/`.
+To edit the interface, open `wpf/PdfToWord.sln` in Visual Studio and press F5. Layout lives in `wpf/PdfToWord/Views/*.xaml`
+(editable in the Visual Studio designer), logic in `ViewModels/`. Then run `build-exe.cmd`.
 
 ## PDF content languages
 
@@ -155,7 +149,7 @@ the content. Notes:
 ## Project structure
 
 ```
-app.pyw           GUI and entry point (double-click to open, no console)
+PdfToWord.exe     the app (double-click to open) — built from wpf/ by build-exe.cmd
 converter.py      conversion orchestration; runs in a separate process and reports progress through a Queue
 reflow.py         "Reflow" engine: parses the PDF into a book model and writes it to Word
 translate.py      exports one .md per chapter for translation, imports and checks translations

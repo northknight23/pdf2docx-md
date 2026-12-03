@@ -116,7 +116,7 @@ def cleanup_partials(out_path, retries=10):
 
 
 def ensure_std_streams():
-    """Chạy bằng pythonw (app.pyw) thì không có console: sys.stdout/stderr là None.
+    """Chạy bằng pythonw (không console) thì sys.stdout/stderr là None.
     Thư viện nào lỡ ghi ra console có thể lỗi ngầm → chuyển hướng vào os.devnull.
     Gọi ở cả process giao diện lẫn process chuyển đổi (process con cũng là pythonw)."""
     for name in ("stdout", "stderr"):
@@ -539,7 +539,8 @@ def _export_for_translation(job, rep):
     try:
         book = reflow.extract(job["pdf"], job.get("start"), job.get("end"),
                               strip_running=job.get("strip_running", True),
-                              progress=lambda i, n: rep.progress(90 * (i - 1) / n, "st_reflow", i=i, n=n))
+                              progress=lambda i, n: rep.progress(90 * (i - 1) / n, "st_reflow", i=i, n=n),
+                              skip_pages=job.get("skip_pages"))
     except OSError as e:
         raise ConvertError("err_io", detail=str(e))
     except (RuntimeError, ValueError) as e:
@@ -548,7 +549,8 @@ def _export_for_translation(job, rep):
         raise ConvertError("err_tr_no_text")
     rep.progress(95, "st_exporting")
     try:
-        n = translate.export_book(book, job["out"], os.path.basename(job["pdf"]), GLOSSARY_FILE)
+        n = translate.export_book(book, job["out"], os.path.basename(job["pdf"]), GLOSSARY_FILE,
+                                  skip_pages=book.stats.get("skipped_pages"))
     except OSError as e:
         raise ConvertError("err_io", detail=str(e))
     rep.send("done", job["out"], "st_exported", {"n": n, "name": os.path.basename(job["out"])})
@@ -591,7 +593,7 @@ def _import_translation(job, rep):
         os.remove(tmp)
     else:
         _finish(tmp, vn_path)
-    total = sum(len(ch["ids"]) for ch in m["chapters"])
+    total = sum(len(ch["ids"]) for ch in m["chapters"]) - book.stats.get("skipped_paras", 0)
     params = {"done": len(translations), "total": total, "imgs": book.stats["images_replaced"]}
     rep.send("done", vn_path, "st_imported_img" if params["imgs"] else "st_imported", params)
 

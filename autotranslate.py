@@ -95,8 +95,11 @@ def plan(folder):
     with open(os.path.join(folder, translate.DATA_DIR, "book.json"), encoding="utf-8") as f:
         m = json.load(f)
     done = existing_translations(folder)
+    skipped = translate.load_skipped(folder)
     todo, total = [], 0
     for n, ch in enumerate(m["chapters"], start=1):
+        if ch["file"] in skipped:
+            continue  # chương bỏ qua: không dịch
         missing = [i for i in ch["ids"] if i not in done]
         total += len(ch["ids"])
         if missing:

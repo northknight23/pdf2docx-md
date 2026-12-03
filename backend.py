@@ -127,23 +127,28 @@ def cmd_status(args):
     except Exception as e:
         return emit({"error": "err_tr_not_folder", "params": {"path": folder, "detail": str(e)}})
     chapters, general = [], []
-    by_title = {}
+    by_file = {}
     for key, params in warnings:
-        if "chapter" in params:
-            by_title.setdefault(params["chapter"], []).append({"key": key, "params": params})
+        # Theo tên file chứ không theo tiêu đề: nhiều chương có thể cùng tiêu đề ("Chapter 1:")
+        if "file" in params:
+            by_file.setdefault(params["file"], []).append({"key": key, "params": params})
         else:
             general.append({"key": key, "params": params})
+    skipped = translate.load_skipped(folder)
     for ch in m["chapters"]:
         ids = ch["ids"]
         chapters.append({"title": ch["title"], "file": ch["file"], "total": len(ids),
                          "done": sum(1 for i in ids if i in translations),
-                         "warnings": by_title.pop(ch["title"], [])})
-    for rest in by_title.values():
+                         "skipped": ch["file"] in skipped,
+                         "warnings": by_file.pop(ch["file"], [])})
+    for rest in by_file.values():
         general.extend(rest)
     out_vn, _ = translate.output_names(folder, m["source"])
+    active = [c for c in chapters if not c["skipped"]]
     emit({"folder": os.path.abspath(folder), "source": m["source"], "chapters": chapters,
-          "warnings": general, "done": sum(c["done"] for c in chapters),
-          "total": sum(c["total"] for c in chapters),
+          "warnings": general, "done": sum(c["done"] for c in active),
+          "total": sum(c["total"] for c in active),
+          "skip_pages": m.get("skip_pages", []),
           "report": os.path.join(folder, translate.REPORT_NAME),
           "glossary": os.path.join(folder, translate.GLOSSARY_NAME),
           "output": out_vn if os.path.isfile(out_vn) else None})
@@ -181,6 +186,46 @@ def cmd_images(args):
                        "chapter": chapter, "width": it.get("w"), "height": it.get("h")})
     emit({"images": images, "replace_dir": os.path.normpath(repl_dir), "unnamed": unnamed,
           "unknown": [os.path.basename(p) for no, p in sorted(repl.items()) if no not in numbers]})
+
+
+def cmd_skip(args):
+    """skip <thư mục> [tên file chương …] — đặt danh sách chương bỏ qua (không có tên nào = bỏ hết)."""
+    import translate
+    folder = args[0]
+    if not translate.is_export_folder(folder):
+        return emit({"error": "err_tr_not_folder", "params": {"path": folder}})
+    translate.save_skipped(folder, args[1:])
+    emit({"skipped": sorted(translate.load_skipped(folder))})
+
+
+def cmd_thumbs(args):
+    """thumbs <pdf> <thư mục ảnh> — ảnh nhỏ mọi trang (JPEG, rộng ~150 px) cho màn hình Chọn trang.
+    Ảnh đã có (cùng PDF, cùng ngày sửa) được dùng lại."""
+    import hashlib
+    import pymupdf
+    pdf, root = args[0], args[1]
+    try:
+        st = os.stat(pdf)
+    except OSError:
+        return emit({"error": "err_pdf_not_found", "params": {"path": pdf}})
+    key = hashlib.sha1(f"{os.path.abspath(pdf)}|{st.st_size}|{st.st_mtime_ns}".encode("utf-8")).hexdigest()[:16]
+    out = os.path.join(root, key)
+    os.makedirs(out, exist_ok=True)
+    files = []
+    try:
+        with pymupdf.open(pdf) as doc:
+            for i, page in enumerate(doc):
+                path = os.path.join(out, f"{i + 1:04d}.jpg")
+                if not os.path.isfile(path):
+                    zoom = 150 / max(page.rect.width, 1)
+                    pix = page.get_pixmap(matrix=pymupdf.Matrix(zoom, zoom), alpha=False)
+                    tmp = path + ".tmp"
+                    pix.save(tmp, output="jpeg", jpg_quality=70)
+                    os.replace(tmp, path)
+                files.append(path)
+    except Exception as e:
+        return emit({"error": "err_pdf_broken", "params": {"detail": str(e)}})
+    emit({"pages": len(files), "files": files})
 
 
 def cmd_env(_args):
@@ -227,7 +272,7 @@ def cmd_killword(args):
 
 
 COMMANDS = {"run": cmd_run, "info": cmd_info, "status": cmd_status, "images": cmd_images, "env": cmd_env,
-            "strings": cmd_strings, "cleanup": cmd_cleanup, "wordpids": cmd_wordpids, "killword": cmd_killword}
+            "strings": cmd_strings, "cleanup": cmd_cleanup, "skip": cmd_skip, "thumbs": cmd_thumbs, "wordpids": cmd_wordpids, "killword": cmd_killword}
 
 
 def main():

@@ -2,7 +2,9 @@
 
 [English](README.md) · **Tiếng Việt**
 
-Công cụ nhỏ có giao diện (Tkinter) để chuyển 1 file PDF sang Word (.docx hoặc .doc) trên Windows.
+Công cụ có giao diện (WPF, kiểu Windows 11) để chuyển 1 file PDF sang Word (.docx hoặc .doc) trên Windows,
+và chia sách thành mỗi chương một file .md để dịch bằng Claude rồi ghép lại thành Word.
+Giao diện viết bằng C# (.NET 10); mọi xử lý do Python làm qua `backend.py`.
 
 ## Cài đặt
 
@@ -10,23 +12,19 @@ Công cụ nhỏ có giao diện (Tkinter) để chuyển 1 file PDF sang Word (
 py -m pip install -r requirements.txt
 ```
 
-Cần Python 3.9+ trên Windows. Engine *Microsoft Word* và định dạng *.doc* cần cài Microsoft Word.
+Cần Python 3.9+ và [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0) trên Windows.
+Engine *Microsoft Word* và định dạng *.doc* cần cài Microsoft Word.
 
 ## Chạy
 
-**Nhấp đúp `app.pyw`** — mở thẳng cửa sổ app, không kèm cửa sổ console đen.
-Muốn có biểu tượng ngoài Desktop: chuột phải `app.pyw` → *Show more options* → *Send to* → *Desktop (create shortcut)*.
+**Nhấp đúp `PdfToWord.exe`** (cạnh `backend.py`). Muốn có biểu tượng ngoài Desktop: chuột phải `PdfToWord.exe` →
+*Show more options* → *Send to* → *Desktop (create shortcut)*.
 
-Khi cần gỡ lỗi (xem lỗi in ra console), chạy trong terminal:
+`PdfToWord.exe` phải nằm trong thư mục tool (hoặc thư mục con của nó) để tìm thấy `backend.py`. App gọi Python bằng
+lệnh `py`; nếu máy dùng Python khác, ghi đường dẫn `python.exe` ở trang **Cài đặt → Lệnh Python**.
+Thiếu thư viện thì app báo lệnh `pip install` cần chạy.
 
-```
-py app.pyw
-```
-
-(Nếu gõ `python` mà Windows mở Microsoft Store, hãy dùng `py`, hoặc tắt "App execution aliases" của python trong Settings.)
-
-Vì `.pyw` không có console, mọi lỗi đều được báo bằng hộp thoại — kể cả khi thiếu thư viện
-(app sẽ nhắc lệnh `pip install` cần chạy) thay vì im lặng không mở.
+Sửa code giao diện xong thì build lại exe bằng cách nhấp đúp `build-exe.cmd` (cần .NET 10 SDK).
 
 ## Cách dùng
 
@@ -51,8 +49,8 @@ Vì `.pyw` không có console, mọi lỗi đều được báo bằng hộp tho
 7. **Chuyển đổi** → xong thì bấm **Mở thư mục** để thấy file. **Huỷ** dừng ngay, xoá file dở dang
    và đóng Word chạy ngầm do app mở (Word bạn đang tự mở không bị ảnh hưởng).
 
-Ngôn ngữ giao diện (Tiếng Việt / English) đổi ở góc trên phải, có hiệu lực ngay. Ngôn ngữ, thư mục lưu gần nhất,
-engine và các tuỳ chọn được nhớ trong `settings.json` cạnh `app.pyw`.
+Ngôn ngữ giao diện (Tiếng Việt / English) và sáng/tối đổi ở trang **Cài đặt**, có hiệu lực ngay. Ngôn ngữ, thư mục
+lưu gần nhất, engine và các tuỳ chọn được nhớ trong `settings.json` cạnh `backend.py`.
 
 Ở mọi engine, font PDF mà Windows không có sẵn (vd. *Liberation Serif* trong PDF xuất từ calibre) được đổi sang
 font Windows cùng kích thước ký tự (Times New Roman...) để Word không tự thay bằng font rộng hơn làm tràn trang;
@@ -60,7 +58,7 @@ font Windows cùng kích thước ký tự (Times New Roman...) để Word khôn
 
 ## Dịch bằng Claude (mỗi chương một file .md)
 
-Dòng **Dịch bằng Claude** trong app có ba nút (nút thứ ba, *Dịch tự động…*, xem mục dưới):
+Trang **Dịch** có ba nút chính (nút *Dịch tự động…* xem mục dưới) và bảng tiến độ từng chương:
 
 1. **Xuất .md theo chương** — đọc PDF như engine *Liền mạch*, rồi tạo thư mục `<tên PDF> - ban dich/`:
 
@@ -89,7 +87,7 @@ cần thay (`03.png`, `03 - viet hoa.jpg`), dạng JPG hoặc PNG, rồi bấm *
 cũ, giữ chiều rộng cũ nhưng theo tỉ lệ của chính nó (không bị méo), tự thu nhỏ nếu vượt khổ trang. Ảnh sai số,
 hỏng hoặc không rõ số đều được báo. Không sửa ảnh trong `_du-lieu/` — thư mục đó được tạo lại mỗi lần xuất.
 
-Sổ tay mặc định là `so-tay-dich.md` cạnh `app.pyw` — sửa file này để áp dụng cho các lần xuất sau.
+Sổ tay mặc định là `so-tay-dich.md` cạnh `backend.py` — sửa ở trang **Sổ tay** để áp dụng cho các lần xuất sau.
 
 ### Dịch tự động (Claude Code CLI)
 
@@ -105,28 +103,25 @@ Thay cho việc tải từng chương lên claude.ai: bấm **Dịch tự độn
 - Dịch xong, tool tự chạy bước *Nhập bản dịch* để tạo file Word và báo cáo kiểm tra.
 - Muốn dịch lại một đoạn: xoá dòng đó khỏi file trong `da-dich/` (hoặc xoá cả file `auto-…`) rồi bấm lại.
 
-## Giao diện WPF (bản mới, đang thử nghiệm)
+## Các trang của giao diện
 
-Thư mục `wpf/` là giao diện mới kiểu Windows 11 (thanh điều hướng bên trái, sáng/tối), viết bằng C# WPF (.NET 10).
-Mọi xử lý vẫn do Python làm qua `backend.py`, nên kết quả giống hệt `app.pyw`; hai giao diện dùng chung `settings.json`
-và chuỗi ngôn ngữ trong `i18n.py`. `app.pyw` vẫn dùng được như cũ.
+Giao diện kiểu Windows 11 (thanh điều hướng bên trái, sáng/tối), mã nguồn ở `wpf/`. Chuỗi ngôn ngữ lấy từ `i18n.py`.
 
 - **Chuyển đổi**: kéo thả PDF vào cửa sổ, chọn engine, định dạng, trang, nơi lưu.
 - **Dịch**: bảng tiến độ từng chương (số đoạn đã dịch, cảnh báo kiểm tra), xuất .md, dịch tự động, nhập bản dịch.
   Nháy đúp một chương để mở file .md của chương đó.
+  - **Bước 0 – Chọn trang**: bấm *Xuất .md theo chương* sẽ mở lưới ảnh các trang; bấm vào trang (Shift để chọn cả
+    đoạn) hoặc gõ `1-4, 150` để bỏ trang. Trang bị bỏ không có trong .md lẫn file Word. Nên chọn **trước khi dịch**:
+    đổi danh sách trang sau đó sẽ đánh lại mã đoạn.
+  - **Bỏ qua chương**: tick cột *Bỏ qua* — chương đó không dịch (kể cả dịch tự động), không kiểm tra, và bị lược hẳn
+    khỏi file Word. Lưu trong `_bo-qua.txt` của thư mục dịch; an toàn với bản dịch đã có.
 - **Sổ tay**: sửa sổ tay mặc định hoặc sổ tay của thư mục dịch (Ctrl+S để lưu).
 - **Ảnh thay thế**: kéo ảnh mới thả vào ô của ảnh gốc; ảnh được chép vào `anh-thay-the/` đúng số
   (ảnh thay cũ được đưa vào Thùng rác).
 - **Cài đặt**: ngôn ngữ, sáng/tối, model mặc định, lệnh Python, kiểm tra môi trường.
 
-Chạy (cần .NET 10 SDK):
-
-```
-dotnet run --project wpf/PdfToWord
-```
-
-Hoặc mở `wpf/PdfToWord.sln` bằng Visual Studio rồi bấm F5. Giao diện nằm trong `wpf/PdfToWord/Views/*.xaml`
-(sửa được bằng trình thiết kế của Visual Studio), logic trong `ViewModels/`.
+Sửa giao diện: mở `wpf/PdfToWord.sln` bằng Visual Studio rồi bấm F5. Giao diện nằm trong `wpf/PdfToWord/Views/*.xaml`
+(sửa được bằng trình thiết kế của Visual Studio), logic trong `ViewModels/`. Xong thì chạy `build-exe.cmd`.
 
 ## Ngôn ngữ của nội dung PDF
 
@@ -149,7 +144,7 @@ không ảnh hưởng tới nội dung. Chỉ lưu ý:
 ## Cấu trúc
 
 ```
-app.pyw           giao diện + điểm chạy (nhấp đúp để mở, không console)
+PdfToWord.exe     giao diện (nhấp đúp để mở) — build từ wpf/ bằng build-exe.cmd
 converter.py      điều phối chuyển đổi, chạy trong process riêng, báo tiến trình qua Queue
 reflow.py         engine "Liền mạch (để dịch)": đọc PDF thành mô hình sách + ghi ra Word
 translate.py      xuất mỗi chương một file .md để dịch, nhập bản dịch + kiểm tra

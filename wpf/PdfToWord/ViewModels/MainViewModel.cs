@@ -62,7 +62,6 @@ public partial class MainViewModel : ObservableObject
     double? _statusPct;
     JobHandle? _job;
     JsonObject? _jobSpec;
-    HashSet<int>? _wordBefore;
     List<(string key, JsonObject p)> _warnRaw = [];
 
     public MainViewModel()
@@ -157,11 +156,14 @@ public partial class MainViewModel : ObservableObject
         return false;
     }
 
-    /// <summary>Chạy job; trả về tin nhắn "done" hoặc null nếu lỗi/huỷ. Lỗi đã được báo bằng hộp thoại.</summary>
+    /// <summary>Chạy job; trả về tin nhắn "done" hoặc null nếu lỗi/huỷ. Lỗi đã được báo bằng hộp thoại.
+    /// IsBusy giữ nguyên true cho tới khi job kết thúc HẲN — kể cả phần dọn dẹp sau Huỷ — để job mới
+    /// không thể bắt đầu trong lúc job cũ còn đang xoá file tạm hay kill Word.</summary>
     public async Task<JsonObject?> RunJobAsync(JsonObject job, bool usesWord)
     {
         if (!EnsureIdle()) return null;
         IsBusy = true;
+        _cancelRequested = false;
         DonePath = null;
         Warnings.Clear();
         _warnRaw = [];
@@ -169,17 +171,23 @@ public partial class MainViewModel : ObservableObject
         IsIndeterminate = true;
         SetStatus("st_starting");
         _jobSpec = job;
-        _wordBefore = null;
         JsonObject? done = null, error = null;
+        JobHandle? handle = null;
         try
         {
+            HashSet<int>? wordBefore = null;
             if (usesWord)
             {
-                try { _wordBefore = PidSet(await Backend.CallAsync("wordpids")); }
-                catch (BackendException) { _wordBefore = []; }
+                try { wordBefore = PidSet(await Backend.CallAsync("wordpids")); }
+                catch (BackendException) { wordBefore = []; }
             }
-            var tcs = new TaskCompletionSource();
-            _job = Backend.StartJob(job, msg => Application.Current.Dispatcher.Invoke(() =>
+            if (_cancelRequested)
+            {
+                // Bấm Huỷ khi job chưa kịp khởi động
+                FinishCancelled();
+                return null;
+            }
+            handle = Backend.StartJob(job, msg => Application.Current.Dispatcher.Invoke(() =>
             {
                 switch (msg["type"]?.GetValue<string>())
                 {
@@ -197,7 +205,7 @@ public partial class MainViewModel : ObservableObject
                         Warnings.Add(Loc.T(Key(msg), Params(msg)));
                         break;
                     case "word_pid":
-                        _job?.WordPids.Add(msg["pid"]!.GetValue<int>());
+                        handle?.WordPids.Add(msg["pid"]!.GetValue<int>());
                         break;
                     case "done":
                         done = msg;
@@ -208,30 +216,48 @@ public partial class MainViewModel : ObservableObject
                 }
                 JobMessage?.Invoke(msg);
             }));
-            await _job.Completion;
+            handle.WordBefore = wordBefore;
+            _job = handle;
+            await handle.Completion;
+            if (handle.Cancelled)
+            {
+                // CancelAsync đã gắn việc dọn dẹp vào handle trước khi Completion kết thúc
+                await handle.CancelCleanup;
+                FinishCancelled();
+                return null;
+            }
         }
         catch (BackendException e)
         {
             error = new JsonObject { ["key"] = e.Key, ["params"] = e.Params.DeepClone() };
         }
-        var cancelled = _job?.Cancelled == true;
-        _job = null;
-        IsBusy = false;
-        IsIndeterminate = false;
+        finally
+        {
+            _job = null;
+            IsIndeterminate = false;
+        }
 
-        if (cancelled)
-            return null;
         if (done != null)
         {
+            IsBusy = false;
             FinishOk(done);
             return done;
         }
-        if (usesWord) await KillJobWordAsync(sweep: true);
+        if (handle != null) await KillJobWordAsync(handle, sweep: true);
+        IsBusy = false;
         Progress = 0;
         SetStatus("st_failed");
         var err = error ?? new JsonObject { ["key"] = "err_unexpected" };
         Dialogs.Error(Key(err), Params(err));
         return null;
+    }
+
+    void FinishCancelled()
+    {
+        Progress = 0;
+        IsIndeterminate = false;
+        SetStatus("st_cancelled");
+        IsBusy = false;
     }
 
     /// <summary>Tin nhắn của job đang chạy (vd. trang Dịch làm mới bảng chương khi đang dịch tự động).</summary>
@@ -262,16 +288,30 @@ public partial class MainViewModel : ObservableObject
         }
     }
 
+    bool _cancelRequested;
+
+    /// <summary>Huỷ: kill process ngay, rồi dọn dẹp (Word, file tạm). RunJobAsync chờ phần dọn dẹp này
+    /// xong mới hạ IsBusy. Lệnh này chờ tới khi job kết thúc hẳn.</summary>
     [RelayCommand(CanExecute = nameof(IsBusy))]
     async Task CancelAsync()
     {
-        if (_job == null) return;
-        var job = _job;
+        _cancelRequested = true;
         SetStatus("st_cancelling");
-        job.Kill();
+        var job = _job;
+        if (job == null) return; // job chưa khởi động — RunJobAsync tự dừng khi thấy _cancelRequested
+        if (job.CancelCleanup.IsCompleted && !job.Cancelled)
+        {
+            job.Kill();
+            // Gán đồng bộ, TRƯỚC lần await đầu tiên → RunJobAsync chắc chắn thấy nó khi Completion xong
+            job.CancelCleanup = CleanupAfterCancelAsync(job, _jobSpec?["out"]?.GetValue<string>());
+        }
+        await job.CancelCleanup;
+    }
+
+    async Task CleanupAfterCancelAsync(JobHandle job, string? outPath)
+    {
         await job.Completion;
-        await KillJobWordAsync(sweep: true);
-        var outPath = _jobSpec?["out"]?.GetValue<string>();
+        await KillJobWordAsync(job, sweep: true);
         if (outPath != null)
         {
             try
@@ -282,24 +322,21 @@ public partial class MainViewModel : ObservableObject
             }
             catch (BackendException) { }
         }
-        Progress = 0;
-        IsIndeterminate = false;
-        SetStatus("st_cancelled");
-        if (_wordBefore != null)
+        if (job.WordBefore != null)
         {
             // DCOM có thể vẫn đang bật Word lúc kill → kiểm tra lại sau vài giây
-            var before = _wordBefore;
             await Task.Delay(3000);
-            await KillNewWordAsync(before);
+            await KillNewWordAsync(job.WordBefore);
         }
     }
 
-    async Task KillJobWordAsync(bool sweep)
+    /// <summary>Kill các Word do job báo PID, và (sweep) mọi Word tự động hoá mới xuất hiện từ lúc job bắt đầu.</summary>
+    static async Task KillJobWordAsync(JobHandle job, bool sweep)
     {
-        var pids = _job?.WordPids.ToList() ?? [];
+        var pids = job.WordPids.ToList();
         if (pids.Count > 0)
-            try { await Backend.CallAsync(["killword", .. pids.Select(p => p.ToString())]); } catch { }
-        if (sweep && _wordBefore != null) await KillNewWordAsync(_wordBefore);
+            try { await Backend.CallAsync(["killword", .. pids.Select(p => p.ToString())]); } catch (BackendException) { }
+        if (sweep && job.WordBefore != null) await KillNewWordAsync(job.WordBefore);
     }
 
     static async Task KillNewWordAsync(HashSet<int> before)

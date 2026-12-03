@@ -452,11 +452,15 @@ class Book:
         self.stats = stats if stats is not None else Counter()
 
 
-def extract(pdf_path, start=None, end=None, strip_running=True, progress=None):
-    """Đọc PDF thành Book. start/end tính từ 1 (None = tất cả); progress(i, n) trước mỗi trang."""
+def extract(pdf_path, start=None, end=None, strip_running=True, progress=None, skip_pages=None):
+    """Đọc PDF thành Book. start/end tính từ 1 (None = tất cả); progress(i, n) trước mỗi trang.
+
+    skip_pages: các số trang (tính từ 1) bỏ hẳn — không đọc chữ, ảnh, tiêu đề của các trang đó.
+    """
+    skip = {int(p) for p in (skip_pages or ())}
     with pymupdf.open(pdf_path) as doc:
         first, last = (start or 1) - 1, (end or doc.page_count)
-        pages = range(first, last)
+        pages = [p for p in range(first, last) if p + 1 not in skip]
         running = pdfclean.find_running_lines(doc) if strip_running else {}
         layout = _Layout(doc, pages, running)
         toc = defaultdict(list)
@@ -481,7 +485,8 @@ def extract(pdf_path, start=None, end=None, strip_running=True, progress=None):
             builder.add_page(doc[pno], pno, running.get(pno), toc.get(pno))
         builder.flush()
     stats = builder.stats
-    stats["removed_lines"] = sum(len(v) for p, v in running.items() if first <= p < last)
+    stats["removed_lines"] = sum(len(v) for p, v in running.items() if first <= p < last and p + 1 not in skip)
+    stats["skipped_pages"] = sorted(p for p in skip if first < p <= last)
     stats["has_text"] = layout.has_text
     return Book(builder.items, fonts.windows_font(layout.body_font, installed),
                 min(13, max(11, round(layout.body_size))), layout.indent_mode,

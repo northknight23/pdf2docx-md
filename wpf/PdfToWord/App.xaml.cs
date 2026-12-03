@@ -51,6 +51,11 @@ public partial class App : Application
             return;
         }
         await vm.Settings.CheckEnvAsync();
+        if (Environment.GetEnvironmentVariable("PDF2WORD_SELFTEST") is { Length: > 0 } testDir)
+        {
+            await DevSelfTest.RunAsync(vm, testDir, Environment.GetEnvironmentVariable("PDF2WORD_SELFTEST_PDF") ?? "");
+            return;
+        }
         if (Environment.GetEnvironmentVariable("PDF2WORD_SNAPSHOT") is { Length: > 0 } snapDir)
         {
             await SnapshotAsync(window, vm, snapDir);
@@ -67,6 +72,8 @@ public partial class App : Application
         System.IO.Directory.CreateDirectory(dir);
         if (Environment.GetEnvironmentVariable("PDF2WORD_SNAPSHOT_PDF") is { Length: > 0 } pdf)
             await vm.Convert.LoadPdfAsync(pdf);
+        if (Environment.GetEnvironmentVariable("PDF2WORD_SNAPSHOT_FOLDER") is { Length: > 0 } folder)
+            vm.ExportFolder = folder;
         if (Environment.GetEnvironmentVariable("PDF2WORD_SNAPSHOT_CONVERT") is { Length: > 0 })
         {
             vm.Convert.Engine = "reflow";
@@ -88,10 +95,31 @@ public partial class App : Application
             await Task.Delay(2500); // chờ trang nạp dữ liệu (status, ảnh…)
             await Snap(window, dir, item.Key);
         }
+        if (vm.Pdf != null)
+        {
+            // Bước 0: màn hình chọn trang (không modal để chụp được)
+            var picker = new PagePickerViewModel(vm.Pdf.Path, vm.Pdf.Pages, [1, 2, 3, 10]);
+            var pw = new Views.PagePickerWindow(picker) { Owner = window };
+            pw.Show();
+            while (picker.Loading) await Task.Delay(200);
+            await Task.Delay(800);
+            await Snap(pw, dir, "page_picker");
+            pw.Close();
+        }
+        if (vm.Translate.Chapters.Count > 4)
+        {
+            // Bật "Bỏ qua" cho chương thứ 5 rồi chụp, sau đó tắt lại
+            vm.SelectedNav = vm.NavItems[1];
+            var row = vm.Translate.Chapters[4];
+            await vm.Translate.ToggleSkipCommand.ExecuteAsync(row);
+            await Task.Delay(500);
+            await Snap(window, dir, "translate_skip_on");
+            await vm.Translate.ToggleSkipCommand.ExecuteAsync(vm.Translate.Chapters[4]);
+        }
         Current.Shutdown();
     }
 
-    static async Task Snap(MainWindow window, string dir, string name)
+    static async Task Snap(Window window, string dir, string name)
     {
         await Task.Yield();
         window.UpdateLayout();

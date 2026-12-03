@@ -6,3 +6,6 @@ settings.json
 wpf/**/bin/
 wpf/**/obj/
 wpf/.vs/
+# exe build tu wpf/ (chay build-exe.cmd)
+PdfToWord.exe
+wpf/publish/

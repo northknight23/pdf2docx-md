@@ -16,7 +16,7 @@ public class BackendException(string key, JsonObject? parameters = null) : Excep
 /// <summary>Gọi phần xử lý Python (backend.py) — mọi việc nặng vẫn do Python làm.</summary>
 public static class Backend
 {
-    /// <summary>Thư mục chứa backend.py (cũng là thư mục của app.pyw, settings.json, so-tay-dich.md).</summary>
+    /// <summary>Thư mục chứa backend.py (cũng là thư mục của settings.json, so-tay-dich.md).</summary>
     public static string AppDir { get; } = FindAppDir();
 
     static string FindAppDir()
@@ -69,16 +69,39 @@ public static class Backend
         }
     }
 
+    /// <summary>Thời gian chờ mặc định cho lệnh ngắn. "env" có thể phải khởi động Word qua COM để kiểm tra,
+    /// "status"/"images" đọc cả thư mục dịch — vẫn chỉ vài giây; quá lâu nghĩa là Python bị treo.</summary>
+    public static TimeSpan DefaultTimeout { get; set; } = TimeSpan.FromSeconds(90);
+
     /// <summary>Chạy một lệnh ngắn (info, status, env…) và trả về dòng JSON kết quả.
-    /// Kết quả có "error" → BackendException.</summary>
-    public static async Task<JsonObject> CallAsync(params string[] args)
+    /// Kết quả có "error" → BackendException. Quá thời gian → kill Python, BackendException("w_err_timeout").
+    /// ct bị huỷ → kill Python, OperationCanceledException.</summary>
+    public static Task<JsonObject> CallAsync(params string[] args) => CallAsync(args, null, CancellationToken.None);
+
+    public static async Task<JsonObject> CallAsync(string[] args, TimeSpan? timeout, CancellationToken ct)
     {
         using var p = Start(args);
+        using var timeoutCts = new CancellationTokenSource(timeout ?? DefaultTimeout);
+        using var linked = CancellationTokenSource.CreateLinkedTokenSource(ct, timeoutCts.Token);
         p.StandardInput.Close();
-        var errTask = p.StandardError.ReadToEndAsync();
-        var outText = await p.StandardOutput.ReadToEndAsync();
-        await p.WaitForExitAsync();
-        var err = await errTask;
+        var errTask = p.StandardError.ReadToEndAsync(linked.Token);
+        var outTask = p.StandardOutput.ReadToEndAsync(linked.Token);
+        string outText, err;
+        try
+        {
+            await p.WaitForExitAsync(linked.Token);
+            outText = await outTask;
+            err = await errTask;
+        }
+        catch (OperationCanceledException)
+        {
+            try { p.Kill(entireProcessTree: true); } catch { /* đã thoát */ }
+            if (ct.IsCancellationRequested) throw;
+            throw new BackendException("w_err_timeout", new JsonObject
+            {
+                ["sec"] = (int)(timeout ?? DefaultTimeout).TotalSeconds, ["cmd"] = string.Join(" ", args.Take(1)),
+            });
+        }
         var line = outText.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
                           .LastOrDefault();
         if (line == null || JsonNode.Parse(line) is not JsonObject obj)
@@ -123,6 +146,8 @@ public static class Backend
                 onMessage(msg);
             }
             await p.WaitForExitAsync();
+            var exitCode = p.ExitCode;
+            p.Dispose();
             if (!finished && !handle.Cancelled)
             {
                 string tail;
@@ -130,7 +155,7 @@ public static class Backend
                 onMessage(new JsonObject
                 {
                     ["type"] = "error", ["key"] = "err_worker_died",
-                    ["params"] = new JsonObject { ["code"] = p.ExitCode, ["detail"] = tail },
+                    ["params"] = new JsonObject { ["code"] = exitCode, ["detail"] = tail },
                 });
             }
         });
@@ -143,13 +168,22 @@ public class JobHandle(Process process)
     public Process Process { get; } = process;
     public Task Completion { get; set; } = Task.CompletedTask;
     public bool Cancelled { get; private set; }
+
+    /// <summary>PID WINWORD.EXE do job báo (chỉ đọc/ghi trên luồng giao diện).</summary>
     public HashSet<int> WordPids { get; } = [];
+
+    /// <summary>Các Word tự động hoá đã có trước khi job chạy; null = job không dùng Word.</summary>
+    public HashSet<int>? WordBefore { get; set; }
+
+    /// <summary>Việc dọn dẹp sau Huỷ (kill Word, xoá file tạm). Job chỉ coi là kết thúc khi việc này xong.</summary>
+    public Task CancelCleanup { get; set; } = Task.CompletedTask;
 
     /// <summary>Dừng ngay: kill cả cây process (python + claude.exe con).
     /// Word mở qua COM không phải process con → kill riêng theo PID.</summary>
     public void Kill()
     {
         Cancelled = true;
-        try { if (!Process.HasExited) Process.Kill(entireProcessTree: true); } catch { /* đã thoát */ }
+        try { if (!Process.HasExited) Process.Kill(entireProcessTree: true); }
+        catch (InvalidOperationException) { /* đã thoát (kể cả đã Dispose) */ }
     }
 }

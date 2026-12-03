@@ -29,6 +29,7 @@ IMG_EXTS = (".jpg", ".jpeg", ".jfif", ".png", ".gif", ".bmp", ".tif", ".tiff", "
 GLOSSARY_NAME = "_so-tay-dich.md"
 GUIDE_NAME = "_huong-dan.txt"
 REPORT_NAME = "_bao-cao-kiem-tra.md"
+SKIP_NAME = "_bo-qua.txt"  # chương bỏ qua: mỗi dòng một tên file chương (.md)
 PARTIAL_TAG = ".~partial"
 NO_HEADING_CHUNK = 5000  # sách không có tiêu đề chương: chia mỗi file ~5000 từ
 
@@ -177,7 +178,7 @@ def _split_chapters(items):
     return [(t, idx) for t, idx in chapters if any(items[i].get("id") for i in idx)]
 
 
-def export_book(book, folder, source_name, glossary=None):
+def export_book(book, folder, source_name, glossary=None, skip_pages=None):
     """Ghi thư mục để dịch. Giữ nguyên thư mục da-dich/ và sổ tay đã có. Trả về số chương."""
     tmp = folder + PARTIAL_TAG
     shutil.rmtree(tmp, ignore_errors=True)
@@ -223,6 +224,7 @@ def export_book(book, folder, source_name, glossary=None):
         "version": 1, "source": source_name, "font": book.font, "size": book.size,
         "indent_mode": book.indent_mode, "title": book.title, "author": book.author,
         "id_width": width, "chapters": chapter_info, "items": manifest_items,
+        "skip_pages": sorted(int(p) for p in (skip_pages or ())),
     }
     with open(os.path.join(tmp, DATA_DIR, "book.json"), "w", encoding="utf-8") as f:
         json.dump(manifest, f, ensure_ascii=False)
@@ -253,6 +255,42 @@ def export_book(book, folder, source_name, glossary=None):
 _ID_LINE = re.compile(r"^\s*(?:#{1,6}\s*)?(?:\*\*|__)?\[\s*#\s*(\d{1,6})\s*\](?:\*\*|__)?\s*(.*)$")
 _SKIP_LINE = re.compile(r"^\s*(\[\[.*\]\]|[*\-_\s]{3,}|```.*)\s*$")
 _EN_STOP = re.compile(r"\b(the|and|of|to|was|were|you|that|with|his|her|she|he|it|is|in|for|but|had)\b")
+
+
+def load_skipped(folder):
+    """Tên file các chương người dùng đánh dấu bỏ qua (không dịch, lược khỏi file Word)."""
+    path = os.path.join(folder, SKIP_NAME)
+    if not os.path.isfile(path):
+        return set()
+    with open(path, encoding="utf-8-sig") as f:
+        return {line.strip() for line in f if line.strip() and not line.lstrip().startswith("#")}
+
+
+def save_skipped(folder, names):
+    names = sorted(set(names))
+    path = os.path.join(folder, SKIP_NAME)
+    if not names:
+        if os.path.exists(path):
+            os.remove(path)
+        return
+    with open(path, "w", encoding="utf-8") as f:
+        f.write("# Chương bỏ qua: không dịch, không kiểm tra, lược khỏi file Word. Mỗi dòng một tên file.\n")
+        f.write("\n".join(names) + "\n")
+
+
+def chapter_items(m):
+    """[chỉ số item trong m["items"]] của từng chương trong m["chapters"] (cùng thứ tự).
+
+    Chia lại bằng đúng hàm lúc xuất; nếu không khớp (thư mục xuất bởi bản cũ khác cách chia) → chỉ lấy
+    các đoạn có mã của chương, không kèm ảnh/dòng trang trí.
+    """
+    split = _split_chapters(m["items"])
+    if len(split) == len(m["chapters"]) and all(
+            [m["items"][i]["id"] for i in idx if m["items"][i].get("id")] == ch["ids"]
+            for (_, idx), ch in zip(split, m["chapters"])):
+        return [idx for _, idx in split]
+    pos = {it["id"]: i for i, it in enumerate(m["items"]) if it.get("id")}
+    return [[pos[i] for i in ch["ids"] if i in pos] for ch in m["chapters"]]
 
 
 def is_export_folder(folder):
@@ -416,9 +454,15 @@ def import_folder(folder):
         if _plain(runs).strip():
             translations[i] = runs
     rules = _load_glossary_rules(folder)
+    skipped = load_skipped(folder) & {ch["file"] for ch in m["chapters"]}
+    skipped_ids = {i for ch in m["chapters"] if ch["file"] in skipped for i in ch["ids"]}
+    n_done = sum(1 for i in translations if i not in skipped_ids)
 
     warnings, report = [], [f"# Báo cáo kiểm tra bản dịch — {m['source']}", "",
-                            f"Đã dịch **{len(translations)}/{len(source)}** đoạn, từ {len(files)} file.", ""]
+                            f"Đã dịch **{n_done}/{len(source) - len(skipped_ids)}** đoạn, từ {len(files)} file.", ""]
+    if skipped:
+        report.append(f"- Bỏ qua {len(skipped)} chương (không dịch, lược khỏi file Word): "
+                      + ", ".join(sorted(skipped)))
     unknown = sorted(set(md) - set(source))
     if unknown:
         warnings.append(("warn_tr_unknown", {"ids": _ranges(unknown, width)}))
@@ -435,17 +479,22 @@ def import_folder(folder):
     if img_notes["unnamed"]:
         warnings.append(("warn_img_unnamed", {"files": ", ".join(img_notes["unnamed"])}))
         report.append("- Ảnh thay thế không rõ số (tên phải bắt đầu bằng số ảnh): " + ", ".join(img_notes["unnamed"]))
-    untouched = [ch["file"] for ch in m["chapters"] if not any(i in translations for i in ch["ids"])]
+    untouched = [ch["file"] for ch in m["chapters"]
+                 if ch["file"] not in skipped and not any(i in translations for i in ch["ids"])]
     if untouched:
         warnings.append(("warn_tr_untranslated", {"n": len(untouched), "files": ", ".join(untouched)}))
     for ch in m["chapters"]:
         ids = ch["ids"]
         name = ch["title"]
+        if ch["file"] in skipped:
+            report.append(f"## ⏭ {ch['file']} — bỏ qua")
+            report.append("")
+            continue
         got = [i for i in ids if i in translations]
         lines = []
         missing = [i for i in ids if i not in translations]
         if missing and got:
-            warnings.append(("warn_tr_missing", {"chapter": name, "n": len(missing), "ids": _ranges(missing, width)}))
+            warnings.append(("warn_tr_missing", {"chapter": name, "file": ch["file"], "n": len(missing), "ids": _ranges(missing, width)}))
             lines.append(f"- Thiếu {len(missing)} đoạn: {_ranges(missing, width)}")
         elif missing:
             lines.append("- Chưa dịch")
@@ -454,12 +503,12 @@ def import_folder(folder):
         if en_words >= 200:
             ratio = vn_words / en_words
             if not 1.0 <= ratio <= 1.8:
-                warnings.append(("warn_tr_ratio", {"chapter": name, "ratio": f"{ratio:.2f}"}))
+                warnings.append(("warn_tr_ratio", {"chapter": name, "file": ch["file"], "ratio": f"{ratio:.2f}"}))
                 lines.append(f"- Độ dài bất thường: {ratio:.2f} chữ Việt / từ Anh (bình thường ~1,2–1,45)")
         short = [i for i in got if len(source[i].split()) >= 30
                  and len(_plain(translations[i]).split()) < 0.55 * len(source[i].split())]
         if short:
-            warnings.append(("warn_tr_short", {"chapter": name, "n": len(short), "ids": _ranges(short, width)}))
+            warnings.append(("warn_tr_short", {"chapter": name, "file": ch["file"], "n": len(short), "ids": _ranges(short, width)}))
             lines.append(f"- {len(short)} đoạn có thể bị rút gọn: {_ranges(short, width)}")
         # Còn tiếng Anh: nhiều từ chức năng tiếng Anh, hoặc giống hệt bản gốc — trừ dòng chỉ có tên
         # riêng ("Sylphiette", "Rudeus Greyrat") vốn dĩ giữ nguyên khi dịch
@@ -467,18 +516,25 @@ def import_folder(folder):
                    or (_plain(translations[i]).strip() == source[i].strip()
                        and (len(source[i].split()) >= 4 or _EN_STOP.search(source[i].lower())))]
         if english:
-            warnings.append(("warn_tr_english", {"chapter": name, "n": len(english), "ids": _ranges(english, width)}))
+            warnings.append(("warn_tr_english", {"chapter": name, "file": ch["file"], "n": len(english), "ids": _ranges(english, width)}))
             lines.append(f"- {len(english)} đoạn còn tiếng Anh: {_ranges(english, width)}")
         for bad, good, pat in rules:
             hit = [i for i in got if pat.search(_plain(translations[i]))]
             if hit:
-                warnings.append(("warn_tr_banned", {"chapter": name, "term": bad, "fix": good or "—", "n": len(hit)}))
+                warnings.append(("warn_tr_banned", {"chapter": name, "file": ch["file"], "term": bad, "fix": good or "—", "n": len(hit)}))
                 lines.append(f"- Dùng từ cấm “{bad}”" + (f" (nên dùng “{good}”)" if good else "")
                              + f" ở {len(hit)} đoạn: {_ranges(hit, width)}")
         status = "✓" if not lines else "⚠"
         report.append(f"## {status} {ch['file']} — {len(got)}/{len(ids)} đoạn")
         report.extend(lines or ["- Ổn"])
         report.append("")
+    if skipped:
+        # Lược hẳn chương bỏ qua (cả ảnh, dòng trang trí của chương đó) khỏi file Word
+        drop = {i for ch, idx in zip(m["chapters"], chapter_items(m)) if ch["file"] in skipped for i in idx}
+        book.items = [it for i, it in enumerate(book.items) if i not in drop]
+        translations = {i: r for i, r in translations.items() if i not in skipped_ids}
+    book.stats["skipped_chapters"] = len(skipped)
+    book.stats["skipped_paras"] = len(skipped_ids)
     return book, m, translations, warnings, "\n".join(report)
 
 

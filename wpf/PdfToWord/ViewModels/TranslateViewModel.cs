@@ -7,10 +7,10 @@ using PdfToWord.Services;
 
 namespace PdfToWord.ViewModels;
 
-public enum ChapterState { None, Partial, Done }
+public enum ChapterState { None, Partial, Done, Skipped }
 
 public record ChapterRow(string Title, string File, int Done, int Total, ChapterState State, string StateText,
-                         string CheckText, string CheckDetail, bool HasWarnings)
+                         string CheckText, string CheckDetail, bool HasWarnings, bool Skipped)
 {
     public double Percent => Total == 0 ? 0 : 100.0 * Done / Total;
 }
@@ -31,6 +31,7 @@ public partial class TranslateViewModel : ObservableObject, IPage
     [ObservableProperty] private string _warnText = "—";
     [ObservableProperty] private bool _loading;
     [ObservableProperty] private string? _outputPath;
+    [ObservableProperty] private string _pagesSkippedText = "";
 
     JsonObject? _status;
     DateTime _lastLiveRefresh = DateTime.MinValue;
@@ -67,6 +68,10 @@ public partial class TranslateViewModel : ObservableObject, IPage
     [RelayCommand]
     async Task RefreshAsync()
     {
+        // Lần làm mới mới nhất thắng: huỷ lần trước (kill luôn process Python của nó) để kết quả cũ
+        // về sau không ghi đè kết quả mới.
+        _refreshCts?.Cancel();
+        var cts = _refreshCts = new CancellationTokenSource();
         if (!HasFolder)
         {
             _status = null;
@@ -74,20 +79,26 @@ public partial class TranslateViewModel : ObservableObject, IPage
             return;
         }
         Loading = true;
+        JsonObject? status;
         try
         {
-            _status = await Backend.CallAsync("status", Folder);
+            status = await Backend.CallAsync(["status", Folder], null, cts.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            return; // đã có lần làm mới mới hơn
         }
         catch (BackendException)
         {
-            _status = null;
+            status = null;
         }
-        finally
-        {
-            Loading = false;
-        }
+        if (cts != _refreshCts) return;
+        Loading = false;
+        _status = status;
         Render();
     }
+
+    CancellationTokenSource? _refreshCts;
 
     void Render()
     {
@@ -98,6 +109,7 @@ public partial class TranslateViewModel : ObservableObject, IPage
         {
             DoneText = ChaptersText = WarnText = "—";
             OutputPath = null;
+            PagesSkippedText = "";
             return;
         }
         int warnCount = 0, chDone = 0, chTotal = 0;
@@ -105,9 +117,12 @@ public partial class TranslateViewModel : ObservableObject, IPage
         {
             var c = node!.AsObject();
             int done = c["done"]!.GetValue<int>(), total = c["total"]!.GetValue<int>();
-            var state = done >= total ? ChapterState.Done : done == 0 ? ChapterState.None : ChapterState.Partial;
+            var skipped = c["skipped"]?.GetValue<bool>() == true;
+            var state = skipped ? ChapterState.Skipped
+                : done >= total ? ChapterState.Done : done == 0 ? ChapterState.None : ChapterState.Partial;
             var stateText = state switch
             {
+                ChapterState.Skipped => Loc.T("w_ch_skipped"),
                 ChapterState.Done => Loc.T("w_ch_done"),
                 ChapterState.None => Loc.T("w_ch_none"),
                 _ => $"{(int)Math.Floor(100.0 * done / total)}%",
@@ -115,14 +130,15 @@ public partial class TranslateViewModel : ObservableObject, IPage
             var warns = c["warnings"]!.AsArray()
                 .Select(w => Loc.T(w!["key"]!.GetValue<string>(), w["params"] as JsonObject)).ToList();
             warnCount += warns.Count;
-            chTotal++;
+            if (!skipped) chTotal++;
             if (state == ChapterState.Done) chDone++;
             // Tên file ("03 - Chapter 1") rõ hơn tiêu đề trong sách ("Chapter 1:" — có thể trùng giữa các phần)
             var file = c["file"]!.GetValue<string>();
             Chapters.Add(new ChapterRow(
                 Path.GetFileNameWithoutExtension(file), file, done, total, state, stateText,
-                state == ChapterState.None ? "—" : warns.Count == 0 ? Loc.T("w_ok") : Loc.T("w_n_warn", ("n", warns.Count)),
-                string.Join("\n", warns), warns.Count > 0));
+                state is ChapterState.None or ChapterState.Skipped ? "—"
+                    : warns.Count == 0 ? Loc.T("w_ok") : Loc.T("w_n_warn", ("n", warns.Count)),
+                string.Join("\n", warns), warns.Count > 0, skipped));
         }
         foreach (var w in _status["warnings"]!.AsArray())
         {
@@ -135,6 +151,9 @@ public partial class TranslateViewModel : ObservableObject, IPage
         ChaptersText = $"{chDone} / {chTotal}";
         WarnText = warnCount.ToString();
         OutputPath = _status["output"]?.GetValue<string>();
+        var pages = _status["skip_pages"] is JsonArray a ? a.Select(x => x!.GetValue<int>()).ToList() : [];
+        PagesSkippedText = pages.Count == 0 ? ""
+            : Loc.T("w_tr_pages_skipped", ("n", pages.Count), ("pages", PagePickerViewModel.FormatRanges(pages)));
     }
 
     void OnJobMessage(JsonObject msg)
@@ -165,6 +184,47 @@ public partial class TranslateViewModel : ObservableObject, IPage
         _ = RefreshAsync();
     }
 
+    /// <summary>Trang đã bỏ ở lần xuất trước (book.json); null nếu không đọc được.</summary>
+    static List<int>? ReadSkipPages(string manifest)
+    {
+        try
+        {
+            using var f = File.OpenRead(manifest);
+            using var doc = System.Text.Json.JsonDocument.Parse(f);
+            return doc.RootElement.TryGetProperty("skip_pages", out var arr)
+                ? arr.EnumerateArray().Select(x => x.GetInt32()).Order().ToList()
+                : [];
+        }
+        catch (Exception)
+        {
+            return null;
+        }
+    }
+
+    static bool HasTranslations(string folder)
+    {
+        var done = Path.Combine(folder, "da-dich");
+        return Directory.Exists(done) && Directory.EnumerateFiles(done).Any();
+    }
+
+    /// <summary>Bật/tắt "Bỏ qua" cho một chương: chương bỏ qua không dịch, không kiểm tra, lược khỏi file Word.</summary>
+    [RelayCommand]
+    async Task ToggleSkipAsync(ChapterRow? row)
+    {
+        if (row == null || !HasFolder) return;
+        var names = Chapters.Where(c => c.Skipped).Select(c => c.File).ToHashSet();
+        if (!names.Add(row.File)) names.Remove(row.File);
+        try
+        {
+            await Backend.CallAsync(["skip", Folder, .. names]);
+        }
+        catch (BackendException e)
+        {
+            Dialogs.Error(e);
+        }
+        await RefreshAsync();
+    }
+
     bool CheckFolder()
     {
         if (HasFolder) return true;
@@ -177,19 +237,34 @@ public partial class TranslateViewModel : ObservableObject, IPage
     {
         var cv = Main.Convert;
         if (!Main.EnsureIdle() || !await cv.ReadyPdfAsync()) return;
-        var range = cv.PageRange("reflow");
-        if (range == null) return;
         var outDir = cv.ValidOutDir();
         if (outDir == null) return;
-        var folder = Path.Combine(outDir, Path.GetFileNameWithoutExtension(Main.Pdf!.Path) + " - ban dich");
-        if (File.Exists(Path.Combine(folder, "_du-lieu", "book.json"))
-            && !Dialogs.Confirm(Loc.T("ask_reexport", ("path", folder)), warning: true))
+        var pdf = Main.Pdf!;
+        var folder = Path.Combine(outDir, Path.GetFileNameWithoutExtension(pdf.Path) + " - ban dich");
+        var manifest = Path.Combine(folder, "_du-lieu", "book.json");
+        var exported = File.Exists(manifest);
+        if (exported && !Dialogs.Confirm(Loc.T("ask_reexport", ("path", folder)), warning: true))
             return;
+
+        // Bước 0: chọn trang. Mặc định = trang đã bỏ ở lần xuất trước; chưa xuất bao giờ → các trang
+        // nằm ngoài khoảng "từ … đến …" ở trang Chuyển đổi (nếu có chọn khoảng).
+        var previous = exported ? ReadSkipPages(manifest) : null;
+        var initial = previous ?? (cv.RangeCustom
+            ? Enumerable.Range(1, pdf.Pages).Where(p => p < cv.From || p > cv.To).ToList()
+            : []);
+        var picker = new PagePickerViewModel(pdf.Path, pdf.Pages, initial);
+        var window = new Views.PagePickerWindow(picker) { Owner = System.Windows.Application.Current.MainWindow };
+        if (window.ShowDialog() != true) return;
+        var skip = picker.SkippedPages;
+        if (exported && HasTranslations(folder) && !skip.SequenceEqual(previous ?? [])
+            && !Dialogs.Confirm(Loc.T("w_pp_changed_translated"), warning: true))
+            return;
+
         var job = new JsonObject
         {
-            ["kind"] = "export", ["pdf"] = Main.Pdf.Path, ["out"] = folder, ["fmt"] = cv.Fmt, ["engine"] = "reflow",
-            ["page_count"] = Main.Pdf.Pages, ["start"] = range.Value.start, ["end"] = range.Value.end,
-            ["strip_running"] = cv.StripRunning,
+            ["kind"] = "export", ["pdf"] = pdf.Path, ["out"] = folder, ["fmt"] = cv.Fmt, ["engine"] = "reflow",
+            ["page_count"] = pdf.Pages, ["strip_running"] = cv.StripRunning,
+            ["skip_pages"] = new JsonArray(skip.Select(p => (JsonNode)p).ToArray()),
         };
         AppSettings.Set("last_out_dir", outDir);
         if (await Main.RunJobAsync(job, usesWord: false) != null)

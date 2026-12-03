@@ -5,7 +5,7 @@ using System.Text.Json.Nodes;
 
 namespace PdfToWord.Services;
 
-/// <summary>settings.json cạnh app.pyw — dùng chung với bản Tkinter (cùng khoá).</summary>
+/// <summary>settings.json cạnh backend.py.</summary>
 public static class AppSettings
 {
     static readonly string FilePath = Path.Combine(Backend.AppDir, "settings.json");
