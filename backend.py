@@ -256,6 +256,35 @@ def cmd_retranslate(args):
         emit({"error": e.key, "params": e.params})
 
 
+def cmd_terms(args):
+    """terms <thư mục> — từ mới chưa có trong sổ tay + thuật ngữ dịch lệch."""
+    import terms
+    import translate
+    folder = args[0]
+    if not translate.is_export_folder(folder):
+        return emit({"error": "err_tr_not_folder", "params": {"path": folder}})
+    emit(terms.report(folder))
+
+
+def cmd_term_add(args):
+    """term-add <thư mục> <tiếng Anh> <tiếng Việt> — thêm vào bảng Thuật ngữ của sổ tay (sổ tay bộ nếu có)."""
+    import terms
+    try:
+        emit({"glossary": terms.add_term(args[0], args[1], args[2])})
+    except OSError as e:
+        emit({"error": "err_io", "params": {"detail": str(e)}})
+
+
+def cmd_term_ignore(args):
+    """term-ignore <thư mục> <từ> — không coi là thuật ngữ / chấp nhận nhiều cách dịch."""
+    import terms
+    try:
+        terms.ignore(args[0], args[1])
+        emit({"ok": True})
+    except OSError as e:
+        emit({"error": "err_io", "params": {"detail": str(e)}})
+
+
 def cmd_skip(args):
     """skip <thư mục> [tên file chương …] — đặt danh sách chương bỏ qua (không có tên nào = bỏ hết)."""
     import translate
@@ -340,7 +369,7 @@ def cmd_killword(args):
 
 
 COMMANDS = {"run": cmd_run, "info": cmd_info, "status": cmd_status, "images": cmd_images, "env": cmd_env,
-            "strings": cmd_strings, "cleanup": cmd_cleanup, "skip": cmd_skip, "thumbs": cmd_thumbs, "library": cmd_library, "series-create": cmd_series_create, "editor-load": cmd_editor_load, "editor-save": cmd_editor_save, "retranslate": cmd_retranslate, "wordpids": cmd_wordpids, "killword": cmd_killword}
+            "strings": cmd_strings, "cleanup": cmd_cleanup, "skip": cmd_skip, "thumbs": cmd_thumbs, "library": cmd_library, "series-create": cmd_series_create, "editor-load": cmd_editor_load, "editor-save": cmd_editor_save, "retranslate": cmd_retranslate, "terms": cmd_terms, "term-add": cmd_term_add, "term-ignore": cmd_term_ignore, "wordpids": cmd_wordpids, "killword": cmd_killword}
 
 
 def main():

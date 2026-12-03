@@ -106,6 +106,18 @@ public partial class App : Application
             await Snap(pw, dir, "page_picker");
             pw.Close();
         }
+        if (vm.Translate.HasFolder && Environment.GetEnvironmentVariable("PDF2WORD_SNAPSHOT_TERMS") is { Length: > 0 })
+        {
+            vm.GoTo(vm.Terms);
+            await Task.Delay(3500);
+            await Snap(window, dir, "terms");
+            if (vm.Terms.Mismatches.Count > 0)
+            {
+                vm.Terms.ViewMismatchCommand.Execute(vm.Terms.Mismatches[0]);
+                await Task.Delay(3000);
+                await Snap(window, dir, "terms_view_editor");
+            }
+        }
         if (vm.Translate.HasFolder && Environment.GetEnvironmentVariable("PDF2WORD_SNAPSHOT_EDITOR") is { Length: > 0 } chapter)
         {
             vm.GoTo(vm.Editor);

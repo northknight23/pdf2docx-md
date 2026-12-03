@@ -194,7 +194,7 @@ Tên riêng giữ cách viết Latin như bản tiếng Anh (Rudeus, Roxy, Eris,
 |---|---|
 | Sylphie (tên gọi thường) | **Sylphy** (tên đầy đủ "Sylphiette" giữ nguyên) |
 | Lucie | **Lucy** |
-| Ars · Beat · Jirou | **Ars** · **Beat** · **Jirou** |
+| Arus, Ars · Byt, Beat · Dillo, Jirou (bản tiếng Anh viết Arus / Byt / Dillo) | **Ars** · **Beat** · **Jirou** |
 
 ## Từ cấm
 
@@ -242,3 +242,6 @@ Lưu ý ngoài danh sách: "pháp sư" (người dùng phép) nay là "ma thuậ
 - thuỷ → thủy
 - hoà → hòa
 - khoẻ → khỏe
+- Byt → Beat
+- Dillo → Jirou
+- Arus → Ars

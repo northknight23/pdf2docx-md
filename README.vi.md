@@ -126,6 +126,15 @@ Giao diện kiểu Windows 11 (thanh điều hướng bên trái, sáng/tối), 
   kết quả hiện vào ô để bạn xem rồi mới lưu. Chỗ sửa tay lưu ở `da-dich/_sua-tay.md` và **luôn thắng** mọi bản dịch
   khác (kể cả dịch tự động hay file Claude trả về sau); đoạn đã soát lưu ở `_da-soat.json`. Nháy đúp một chương ở
   trang Dịch để mở thẳng chương đó.
+- **Thuật ngữ**: kiểm tra tập đang mở theo sổ tay.
+  - *Từ chưa có trong sổ tay*: tên riêng/thuật ngữ viết hoa trong bản tiếng Anh mà sổ tay chưa nhắc tới (nên điền
+    **trước khi dịch**). Tên đang được giữ nguyên trong bản dịch bị ẩn mặc định. *Thêm…* ghi thẳng một dòng vào bảng
+    Thuật ngữ của sổ tay (sổ tay bộ nếu tập thuộc bộ); *Bỏ qua* lưu vào `_thuat-ngu-bo-qua.txt`.
+  - *Thuật ngữ dịch lệch*: đoạn có thuật ngữ trong bảng nhưng bản dịch không dùng cách dịch đã quy định;
+    *Xem* mở đúng chương ở trang Biên tập, lọc sẵn theo thuật ngữ.
+  - Bảng Thuật ngữ: `| A · B | X · Y |` ghép theo thứ tự; `A, A2` ở cột tiếng Anh = nhiều cách viết của cùng một
+    từ (ghi cả **cách viết trong bản tiếng Anh**, vd. `Byt, Beat` → `Beat`); chữ trong ngoặc kép ở cột tiếng Việt
+    (`"ma pháp" cũng chấp nhận`) = cách dịch cũng được chấp nhận.
 - **Sổ tay**: sửa sổ tay mặc định hoặc sổ tay của thư mục dịch (Ctrl+S để lưu).
 - **Ảnh thay thế**: kéo ảnh mới thả vào ô của ảnh gốc; ảnh được chép vào `anh-thay-the/` đúng số
   (ảnh thay cũ được đưa vào Thùng rác).
@@ -160,6 +169,7 @@ converter.py      điều phối chuyển đổi, chạy trong process riêng, b
 reflow.py         engine "Liền mạch (để dịch)": đọc PDF thành mô hình sách + ghi ra Word
 translate.py      xuất mỗi chương một file .md để dịch, nhập bản dịch + kiểm tra
 editor.py         trang Biên tập: đọc chương gốc ↔ dịch, lưu sửa tay, dịch lại một đoạn
+terms.py          kiểm tra thuật ngữ: từ mới chưa có trong sổ tay, thuật ngữ dịch lệch
 series.py         thư viện bộ truyện: tìm bộ của một tập, sổ tay bộ, danh sách tập
 so-tay-mau.md     sổ tay mẫu cho bộ truyện mới
 autotranslate.py  dịch tự động các đoạn còn thiếu bằng `claude -p` (Claude Code CLI)

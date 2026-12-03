@@ -36,6 +36,7 @@ public partial class MainViewModel : ObservableObject
     public ImagesViewModel Images { get; }
     public GlossaryViewModel Glossary { get; }
     public EditorViewModel Editor { get; }
+    public TermsViewModel Terms { get; }
     public SettingsViewModel Settings { get; }
 
     public List<NavItem> NavItems { get; }
@@ -80,6 +81,7 @@ public partial class MainViewModel : ObservableObject
         Images = new ImagesViewModel(this);
         Glossary = new GlossaryViewModel(this);
         Editor = new EditorViewModel(this);
+        Terms = new TermsViewModel(this);
         Settings = new SettingsViewModel(this);
         NavItems =
         [
@@ -87,6 +89,7 @@ public partial class MainViewModel : ObservableObject
             new("nav_convert", "", Convert),
             new("nav_translate", "", Translate),
             new("nav_editor", "", Editor),
+            new("nav_terms", "", Terms),
             new("nav_glossary", "", Glossary),
             new("nav_images", "", Images),
         ];

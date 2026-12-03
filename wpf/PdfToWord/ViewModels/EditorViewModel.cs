@@ -103,6 +103,13 @@ public partial class EditorViewModel : ObservableObject, IPage, IGuardedPage
         else ChapterFile = chapterFile;
     }
 
+    /// <summary>Mở một chương và lọc theo chữ cần tìm (từ trang Thuật ngữ).</summary>
+    public void OpenSearch(string chapterFile, string search)
+    {
+        Open(chapterFile, false);
+        Search = search;
+    }
+
     void LoadChapterList(bool select = true)
     {
         _loadedFolder = Main.ExportFolder;

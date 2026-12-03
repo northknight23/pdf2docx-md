@@ -133,6 +133,16 @@ Windows 11 style interface (left navigation, light/dark); source in `wpf/`. UI s
   edits are stored in `da-dich/_sua-tay.md` and **always win** over other translations (auto-translate or files Claude
   returns later); reviewed paragraphs are stored in `_da-soat.json`. Double-click a chapter on the Translate page to
   open it here.
+- **Terms**: checks the open volume against its glossary.
+  - *Not in the glossary*: capitalized names/terms in the English text the glossary doesn't mention yet (fill them in
+    **before translating**). Names already kept as is in the translation are hidden by default. *Add…* writes a row
+    into the glossary's Terms table (the series glossary if the volume belongs to one); *Ignore* stores the word in
+    `_thuat-ngu-bo-qua.txt`.
+  - *Terms translated differently*: paragraphs containing a glossary term whose translation doesn't use the agreed
+    rendering; *View* opens that chapter in the Editor, filtered by the term.
+  - Terms table: `| A · B | X · Y |` pairs by position; `A, A2` in the English column = spellings of the same term
+    (include the **spelling used by the English edition**, e.g. `Byt, Beat` → `Beat`); quoted text in the Vietnamese
+    column (`"ma pháp" cũng chấp nhận`) = an also-accepted rendering.
 - **Glossary**: edit the default glossary or the translation folder's glossary (Ctrl+S to save).
 - **Images**: drop a new image onto the original; it is copied into `anh-thay-the/` with the right number
   (an older replacement goes to the Recycle Bin).
@@ -167,6 +177,7 @@ converter.py      conversion orchestration; runs in a separate process and repor
 reflow.py         "Reflow" engine: parses the PDF into a book model and writes it to Word
 translate.py      exports one .md per chapter for translation, imports and checks translations
 editor.py         Editor page: chapter original ↔ translation, manual edits, retranslate one paragraph
+terms.py          term check: new terms not in the glossary, terms translated differently
 series.py         series library: finds a volume's series, series glossary, volume list
 so-tay-mau.md     glossary template for new series
 autotranslate.py  translates missing paragraphs automatically with `claude -p` (Claude Code CLI)
