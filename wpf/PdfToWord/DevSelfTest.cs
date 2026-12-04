@@ -384,6 +384,19 @@ static class DevSelfTest
             var d = GlossaryHistoryViewModel.Compare("a\nb\nc\nd\ne\nf\ng\nh\n", "a\nb\nc\nX\ne\nf\ng\nh\n", 1);
             Check(same.All(l => l.Kind == '…') && d.Count(l => l.Kind == '-') == 1 && d.Count(l => l.Kind == '+') == 1
                   && d.Any(l => l.Kind == '…'), "diff: one change, context folded");
+
+            // Biên tập: chuột phải thêm thuật ngữ / từ cấm → ghi vào sổ tay bộ, chép cho tập, trang Sổ tay nạp lại
+            Views.InputWindow.SinkAnswer = "Thử Nghiệm";
+            await vm.Editor.AddTermAsync("  Test Term. ");
+            Views.InputWindow.SinkAnswer = "Đúng Rồi";
+            await vm.Editor.AddBannedAsync("Sai Rồi");
+            await vm.Editor.AddBannedAsync("Sai Rồi");
+            Views.InputWindow.SinkAnswer = null;
+            var volCopy = File.ReadAllText(Path.Combine(volB, "_so-tay-dich.md"));
+            Check(File.ReadAllText(gl).Contains("| Test Term | Thử Nghiệm |") && volCopy.Contains("- Sai Rồi → Đúng Rồi"),
+                  "editor quick-add writes the series glossary and syncs volumes: " + vm.StatusText);
+            Check(File.ReadAllText(gl).Split("Sai Rồi").Length == 2, "same banned word not added twice");
+            Check(g.Terms.Any(t => t.En == "Test Term") && g.Banned.Any(b => b.Bad == "Sai Rồi"), "glossary page reloaded with the new rows");
         }
         finally
         {

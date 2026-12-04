@@ -80,9 +80,23 @@
                                                Foreground="{DynamicResource SystemFillColorCautionBrush}"
                                                Visibility="{Binding HasFlags, Converter={StaticResource Vis}}" />
                                 </WrapPanel>
-                                <TextBlock Text="{Binding Source}" TextWrapping="Wrap" Margin="0,4,0,0">
-                                    <TextBlock.Style>
-                                        <Style TargetType="TextBlock">
+                                <!-- Chữ gốc: TextBox chỉ đọc (trông như chữ thường) để bôi đen được → chuột phải "Thêm vào Thuật ngữ" -->
+                                <TextBox Text="{Binding Source, Mode=OneWay}" IsReadOnly="True" TextWrapping="Wrap" Margin="0,4,0,0"
+                                         ToolTip="{s:T w_ed_src_tip}" ToolTipService.InitialShowDelay="1500">
+                                    <TextBox.Style>
+                                        <Style TargetType="TextBox">
+                                            <Setter Property="Background" Value="Transparent" />
+                                            <Setter Property="BorderThickness" Value="0" />
+                                            <Setter Property="Padding" Value="0" />
+                                            <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+                                            <Setter Property="Template">
+                                                <Setter.Value>
+                                                    <ControlTemplate TargetType="TextBox">
+                                                        <ScrollViewer x:Name="PART_ContentHost" Focusable="False"
+                                                                      HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Disabled" />
+                                                    </ControlTemplate>
+                                                </Setter.Value>
+                                            </Setter>
                                             <Style.Triggers>
                                                 <DataTrigger Binding="{Binding IsHeading}" Value="True">
                                                     <Setter Property="FontWeight" Value="SemiBold" />
@@ -90,8 +104,15 @@
                                                 </DataTrigger>
                                             </Style.Triggers>
                                         </Style>
-                                    </TextBlock.Style>
-                                </TextBlock>
+                                    </TextBox.Style>
+                                    <TextBox.ContextMenu>
+                                        <ContextMenu>
+                                            <MenuItem Header="{s:T w_ed_add_term}" Click="OnAddTerm" />
+                                            <Separator />
+                                            <MenuItem Command="ApplicationCommands.Copy" Header="{s:T w_copy}" />
+                                        </ContextMenu>
+                                    </TextBox.ContextMenu>
+                                </TextBox>
                             </StackPanel>
 
                             <!-- Bản dịch -->
@@ -99,7 +120,17 @@
                                 <Grid>
                                     <TextBox Text="{Binding Translation, UpdateSourceTrigger=PropertyChanged}" TextWrapping="Wrap"
                                              AcceptsReturn="False" MinHeight="34" VerticalContentAlignment="Top"
-                                             IsReadOnly="{Binding Busy}" />
+                                             IsReadOnly="{Binding Busy}">
+                                        <TextBox.ContextMenu>
+                                            <ContextMenu>
+                                                <MenuItem Header="{s:T w_ed_add_banned}" Click="OnAddBanned" />
+                                                <Separator />
+                                                <MenuItem Command="ApplicationCommands.Cut" Header="{s:T w_cut}" />
+                                                <MenuItem Command="ApplicationCommands.Copy" Header="{s:T w_copy}" />
+                                                <MenuItem Command="ApplicationCommands.Paste" Header="{s:T w_paste}" />
+                                            </ContextMenu>
+                                        </TextBox.ContextMenu>
+                                    </TextBox>
                                     <TextBlock Text="{s:T w_ed_working}" HorizontalAlignment="Center" VerticalAlignment="Center"
                                                FontStyle="Italic" Visibility="{Binding Busy, Converter={StaticResource Vis}}" />
                                 </Grid>

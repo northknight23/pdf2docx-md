@@ -122,6 +122,13 @@ public partial class GlossaryViewModel(MainViewModel main) : ObservableObject, I
         else Load();
     }
 
+    /// <summary>Sổ tay vừa được sửa từ trang khác (thêm thuật ngữ / từ cấm): nạp lại nếu không có gì chưa lưu.</summary>
+    public void ReloadIfClean()
+    {
+        if (!IsDirty && _loadedPath.Length > 0) Load();
+        _ = RefreshStatusAsync();
+    }
+
     /// <summary>Hỏi backend: tập đang mở dùng sổ tay nào, bản sao trong tập khớp chưa.</summary>
     public async Task RefreshStatusAsync()
     {

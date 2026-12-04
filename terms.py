@@ -287,6 +287,15 @@ def mismatches(folder, m=None, done=None):
 # Thêm vào sổ tay
 # ---------------------------------------------------------------------------
 
+def _sync_after_edit(folder):
+    """Sổ tay vừa sửa: tập thuộc bộ → chép sổ tay bộ cho mọi tập (giữ lớp chặn sổ tay riêng dài hơn); không thì thôi."""
+    s = series.find_series(folder)
+    if s:
+        import glossary
+        glossary.sync_series(s)
+    series.sync_volume_glossary(folder)
+
+
 def add_term(folder, en, vi):
     """Thêm một dòng | en | vi | vào cuối bảng của mục "Thuật ngữ" trong sổ tay (sổ tay bộ nếu tập thuộc bộ).
     Không có bảng → tạo bảng mới cuối mục; không có mục → thêm mục mới cuối file. Trả về đường dẫn sổ tay."""
@@ -314,8 +323,46 @@ def add_term(folder, en, vi):
             lines[insert_at:insert_at] = ["", "| Tiếng Anh | Tiếng Việt |", "|---|---|", row]
     import glossary
     glossary.save(path, "\n".join(lines))
-    series.sync_volume_glossary(folder)
+    _sync_after_edit(folder)
     return path
+
+
+def add_banned(folder, bad, good=""):
+    """Thêm dòng "- sai → đúng" vào mục "Từ cấm" của sổ tay (sổ tay bộ nếu tập thuộc bộ), sau dòng từ cấm cuối.
+    Đã có đúng từ sai đó → không thêm. Trả về (đường dẫn sổ tay, có thêm không)."""
+    path = _glossary_file(folder)
+    if not path:
+        path = os.path.join(folder, translate.GLOSSARY_NAME)
+    text = ""
+    if os.path.isfile(path):
+        with open(path, encoding="utf-8-sig") as f:
+            text = f.read()
+    bad, good = " ".join(bad.split()), " ".join(good.split())
+    lines = text.split("\n")
+    row = f"- {bad} → {good}" if good else f"- {bad}"
+    bullet = re.compile(r"^\s*[-*]\s*(.+?)\s*(?:(?:→|->|=>)\s*(.+?))?\s*$")
+    sec = next((i for i, l in enumerate(lines) if l.startswith("#") and l.lstrip("#").strip().lower().startswith("từ cấm")), None)
+    if sec is None:
+        while lines and not lines[-1].strip():
+            lines.pop()
+        lines += ["", "## Từ cấm", "",
+                  "Tool tự kiểm tra các từ dưới đây trong bản dịch (mỗi dòng: `- từ sai → từ đúng`).", "", row, ""]
+    else:
+        end = next((i for i in range(sec + 1, len(lines)) if lines[i].startswith("#")), len(lines))
+        rows = [i for i in range(sec + 1, end) if bullet.match(lines[i])]
+        if any(bullet.match(lines[i]).group(1).strip("`\"“”") == bad for i in rows):
+            return path, False
+        if rows:
+            lines.insert(rows[-1] + 1, row)
+        else:
+            at = end
+            while at > sec + 1 and not lines[at - 1].strip():
+                at -= 1
+            lines[at:at] = ["", row]
+    import glossary
+    glossary.save(path, "\n".join(lines))
+    _sync_after_edit(folder)
+    return path, True
 
 
 # ---------------------------------------------------------------------------

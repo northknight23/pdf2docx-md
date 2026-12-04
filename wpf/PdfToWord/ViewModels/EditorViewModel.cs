@@ -275,6 +275,49 @@ public partial class EditorViewModel : ObservableObject, IPage, IGuardedPage
         }
     }
 
+    /// <summary>Chuột phải trên chữ gốc: thêm chữ đang chọn vào bảng Thuật ngữ (sổ tay bộ nếu tập thuộc bộ).</summary>
+    public async Task AddTermAsync(string selected)
+    {
+        var term = string.Join(" ", selected.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)).Trim(' ', '.', ',', ';', ':', '!', '?', '"', '“', '”');
+        if (term.Length == 0 || term.Length > 80) { Dialogs.Info(Loc.T("w_ed_select_first")); return; }
+        var vi = Views.InputWindow.Ask(Loc.T("w_tm_add_title", ("term", term)), Loc.T("w_tm_add_prompt"), term);
+        if (string.IsNullOrWhiteSpace(vi)) return;
+        try
+        {
+            var r = await Backend.CallAsync("term-add", Main.ExportFolder, term, vi.Trim());
+            Main.StatusText = Loc.T("w_ed_term_added", ("term", term), ("vi", vi.Trim()),
+                                    ("file", Path.GetFileName(r["glossary"]!.GetValue<string>())));
+        }
+        catch (BackendException e)
+        {
+            Dialogs.Error(e);
+            return;
+        }
+        Main.Glossary.ReloadIfClean();
+    }
+
+    /// <summary>Chuột phải trên bản dịch: thêm chữ đang chọn vào mục Từ cấm (hỏi từ đúng).</summary>
+    public async Task AddBannedAsync(string selected)
+    {
+        var bad = string.Join(" ", selected.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)).Trim(' ', '.', ',', ';', ':', '!', '?', '"', '“', '”');
+        if (bad.Length == 0 || bad.Length > 80) { Dialogs.Info(Loc.T("w_ed_select_first")); return; }
+        var good = Views.InputWindow.Ask(Loc.T("w_ed_banned_title", ("bad", bad)), Loc.T("w_ed_banned_prompt"));
+        if (good == null) return;
+        try
+        {
+            var r = await Backend.CallAsync("banned-add", Main.ExportFolder, bad, good.Trim());
+            Main.StatusText = r["added"]?.GetValue<bool>() == true
+                ? Loc.T("w_ed_banned_added", ("bad", bad), ("file", Path.GetFileName(r["glossary"]!.GetValue<string>())))
+                : Loc.T("w_ed_banned_exists", ("bad", bad));
+        }
+        catch (BackendException e)
+        {
+            Dialogs.Error(e);
+            return;
+        }
+        Main.Glossary.ReloadIfClean();
+    }
+
     public bool CanLeave()
     {
         if (DirtyCount == 0) return true;

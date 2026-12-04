@@ -297,6 +297,16 @@ def cmd_term_add(args):
         emit({"error": "err_io", "params": {"detail": str(e)}})
 
 
+def cmd_banned_add(args):
+    """banned-add <thư mục> <từ sai> [từ đúng] — thêm vào mục Từ cấm của sổ tay (sổ tay bộ nếu có)."""
+    import terms
+    try:
+        path, added = terms.add_banned(args[0], args[1], args[2] if len(args) > 2 else "")
+        emit({"glossary": path, "added": added})
+    except OSError as e:
+        emit({"error": "err_io", "params": {"detail": str(e)}})
+
+
 def cmd_term_ignore(args):
     """term-ignore <thư mục> <từ> — không coi là thuật ngữ / chấp nhận nhiều cách dịch."""
     import terms
@@ -453,7 +463,7 @@ def cmd_killword(args):
 
 
 COMMANDS = {"run": cmd_run, "info": cmd_info, "status": cmd_status, "images": cmd_images, "env": cmd_env,
-            "strings": cmd_strings, "cleanup": cmd_cleanup, "skip": cmd_skip, "thumbs": cmd_thumbs, "library": cmd_library, "series-create": cmd_series_create, "editor-load": cmd_editor_load, "editor-save": cmd_editor_save, "retranslate": cmd_retranslate, "terms": cmd_terms, "term-add": cmd_term_add, "term-ignore": cmd_term_ignore,
+            "strings": cmd_strings, "cleanup": cmd_cleanup, "skip": cmd_skip, "thumbs": cmd_thumbs, "library": cmd_library, "series-create": cmd_series_create, "editor-load": cmd_editor_load, "editor-save": cmd_editor_save, "retranslate": cmd_retranslate, "terms": cmd_terms, "term-add": cmd_term_add, "term-ignore": cmd_term_ignore, "banned-add": cmd_banned_add,
             "glossary-info": cmd_glossary_info, "glossary-save": cmd_glossary_save, "glossary-history": cmd_glossary_history, "glossary-check": cmd_glossary_check,
             "glossary-adopt": cmd_glossary_adopt, "series-sync": cmd_series_sync, "wordpids": cmd_wordpids, "killword": cmd_killword}
 

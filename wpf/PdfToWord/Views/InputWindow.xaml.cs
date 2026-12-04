@@ -15,8 +15,16 @@ public partial class InputWindow : Window
         Loaded += (_, _) => { Answer.Focus(); Answer.SelectAll(); };
     }
 
+    /// <summary>Tự kiểm tra (Dialogs.Sink đang bật): không hiện hộp thoại, trả về câu trả lời này.</summary>
+    public static string? SinkAnswer { get; set; }
+
     public static string? Ask(string title, string prompt, string initial = "")
     {
+        if (PdfToWord.Services.Dialogs.Sink is { } sink)
+        {
+            sink($"[input] {title}");
+            return SinkAnswer;
+        }
         var w = new InputWindow(title, prompt, initial) { Owner = Application.Current.MainWindow };
         return w.ShowDialog() == true ? w.Answer.Text : null;
     }
