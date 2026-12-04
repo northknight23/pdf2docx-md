@@ -43,6 +43,17 @@ public partial class TermsViewModel(MainViewModel main) : ObservableObject, IPag
 
     partial void OnShowNamesChanged(bool value) => Render();
 
+    /// <summary>Đổi ngôn ngữ: dựng lại các dòng (nhãn "giữ nguyên x/y", "x/y đoạn"… tính khi hiển thị).</summary>
+    public void OnLanguageChanged()
+    {
+        if (!HasFolder) return;
+        var mism = Mismatches.ToList();
+        Mismatches.Clear();
+        foreach (var m in mism) Mismatches.Add(m);
+        Render();
+        if (Main.CurrentPage == this) _ = RefreshAsync(); // dòng "Sổ tay: … · n thuật ngữ"
+    }
+
     [RelayCommand]
     public async Task RefreshAsync()
     {

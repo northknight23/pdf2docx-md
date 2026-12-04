@@ -99,6 +99,12 @@ public partial class MainViewModel : ObservableObject
         if (!SeriesInfo.IsSeries(_currentSeries)) _currentSeries = "";
         SelectedNav = SeriesDirs.Count > 0 ? NavItems[0] : NavFor(Convert);
         Loc.Instance.LanguageChanged += RenderStatus;
+        Loc.Instance.LanguageChanged += () =>
+        {
+            Images.OnLanguageChanged();
+            Terms.OnLanguageChanged();
+            Library.OnLanguageChanged();
+        };
         Loc.Instance.LanguageChanged += () => OnPropertyChanged(nameof(WarningsText));
         Warnings.CollectionChanged += (_, _) =>
         {

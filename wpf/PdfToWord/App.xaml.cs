@@ -106,6 +106,19 @@ public partial class App : Application
             await Snap(pw, dir, "page_picker");
             pw.Close();
         }
+        if (vm.Translate.HasFolder && Environment.GetEnvironmentVariable("PDF2WORD_SNAPSHOT_LANGSWITCH") is { Length: > 0 })
+        {
+            vm.GoTo(vm.Images);
+            await Task.Delay(4000);
+            vm.Settings.Lang = vm.Settings.Lang == "en" ? "vi" : "en";   // đổi ngôn ngữ khi đang ở trang Ảnh
+            await Task.Delay(800);
+            await Snap(window, dir, "langswitch_images");
+            vm.GoTo(vm.Terms);
+            await Task.Delay(3500);
+            vm.Settings.Lang = vm.Settings.Lang == "en" ? "vi" : "en";   // đổi lại khi đang ở trang Thuật ngữ
+            await Task.Delay(2500);
+            await Snap(window, dir, "langswitch_terms");
+        }
         if (vm.Translate.HasFolder && Environment.GetEnvironmentVariable("PDF2WORD_SNAPSHOT_IMAGES") is { Length: > 0 })
         {
             vm.GoTo(vm.Images);

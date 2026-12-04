@@ -19,6 +19,13 @@ public partial class ImageCard(int no, string orig, string? replacement, string 
     public string WarningText => OrigMissing ? Loc.T("w_img_orig_missing")
         : Suspicious ? Loc.T("w_img_suspicious", ("pct", (int)Math.Round((Similarity ?? 0) * 100))) : "";
     public bool HasWarning => WarningText.Length > 0;
+
+    /// <summary>Đổi ngôn ngữ: báo các nhãn tính từ chuỗi giao diện.</summary>
+    public void Relabel()
+    {
+        OnPropertyChanged(nameof(Title));
+        OnPropertyChanged(nameof(WarningText));
+    }
     public int No { get; } = no;
     public string Orig { get; } = orig;
     public string? Replacement { get; } = replacement;
@@ -68,6 +75,16 @@ public partial class ImagesViewModel(MainViewModel main) : ObservableObject, IPa
         OnPropertyChanged(nameof(HasFolder));
         Cards.Clear();
         Unassigned.Clear();
+        NotifyUnassigned();
+    }
+
+    /// <summary>Đổi ngôn ngữ: đổi nhãn thẻ ảnh; dựng lại dải ảnh chưa gán (nhãn gợi ý tính một lần khi hiển thị).</summary>
+    public void OnLanguageChanged()
+    {
+        foreach (var c in Cards) c.Relabel();
+        var pending = Unassigned.ToList();
+        Unassigned.Clear();
+        foreach (var u in pending) Unassigned.Add(u);
         NotifyUnassigned();
     }
 

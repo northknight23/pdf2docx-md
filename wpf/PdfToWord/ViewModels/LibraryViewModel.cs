@@ -33,6 +33,12 @@ public partial class LibraryViewModel(MainViewModel main) : ObservableObject, IP
 
     public void OnShown() => _ = RefreshAsync();
 
+    /// <summary>Đổi ngôn ngữ: tóm tắt từng bộ ("n tập · đã dịch…") được dựng lại.</summary>
+    public void OnLanguageChanged()
+    {
+        if (Series.Count > 0) _ = RefreshAsync();
+    }
+
     [RelayCommand]
     public async Task RefreshAsync()
     {
