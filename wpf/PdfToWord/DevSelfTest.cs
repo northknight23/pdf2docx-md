@@ -189,6 +189,9 @@ static class DevSelfTest
         var vol = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(dir))!, "v3test", "xa tuc vol 3",
                                "Mushoku Tensei Redundant Reincarnation Vol. 3 - ban dich");
         if (!Directory.Exists(vol)) { Say("SKIP v3test missing"); return; }
+        // Bài thử chạy lại được nhiều lần: xoá ảnh đã chép vào anh-thay-the ở lần chạy trước
+        var repl = Path.Combine(vol, "anh-thay-the");
+        if (Directory.Exists(repl)) foreach (var f in Directory.GetFiles(repl)) File.Delete(f);
         var saved = vm.ExportFolder;
         vm.ExportFolder = vol;
         await vm.Images.RefreshCommand.ExecuteAsync(null);
