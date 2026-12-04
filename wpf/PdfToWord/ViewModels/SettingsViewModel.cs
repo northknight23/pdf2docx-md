@@ -86,6 +86,24 @@ public partial class SettingsViewModel : ObservableObject, IPage
     {
         Backend.PythonCommand = value ?? "";
         AppSettings.Set("python_cmd", value);
+        _ = ReloadBackendAsync();
+    }
+
+    /// <summary>Sau khi đổi lệnh Python: nạp lại chuỗi giao diện (nếu lúc mở app Python chưa chạy được thì giờ mới
+    /// có chữ) và kiểm tra lại môi trường — không cần bấm Làm mới hay mở lại app.</summary>
+    public async Task ReloadBackendAsync()
+    {
+        try
+        {
+            var lang = Loc.Instance.Lang;
+            Loc.Instance.Load(await Backend.CallAsync("strings"));
+            Loc.Instance.SetLang(lang);
+        }
+        catch (BackendException)
+        {
+            // Python vẫn chưa chạy được: CheckEnvAsync bên dưới sẽ hiện lỗi ở mục Môi trường
+        }
+        await CheckEnvAsync();
     }
 
     [RelayCommand]

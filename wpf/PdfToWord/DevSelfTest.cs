@@ -40,6 +40,7 @@ static class DevSelfTest
             ExportPlanTest(vm, dir);
             await GlossarySwitchTest(vm, dir);
             await DoubleLoadTest(vm, pdf);
+            await PythonCommandTest(vm);
         }
         catch (Exception e)
         {
@@ -177,6 +178,20 @@ static class DevSelfTest
         await Task.Delay(100);
         Append((w.IsVisible ? "FAIL" : "PASS") + $" window hidden {sw.ElapsedMilliseconds} ms after Close (busy={vm.IsBusy})");
         Application.Current.Exit += (_, _) => Append($"app exited {sw.ElapsedMilliseconds} ms after Close; WINWORD now {AutomationWordCount()}");
+    }
+
+    /// <summary>Đổi "Lệnh Python" thì môi trường được kiểm tra lại ngay (không cần bấm Làm mới).</summary>
+    static async Task PythonCommandTest(MainViewModel vm)
+    {
+        Say("--- python command test");
+        var saved = vm.Settings.PythonCommand;
+        vm.Settings.PythonCommand = "khong-co-python.exe";
+        await vm.Settings.ReloadBackendAsync();
+        Check(vm.Settings.Env == null && vm.Settings.EnvProblem, $"bad command → env shows problem ({vm.Settings.EnvPython})");
+        vm.Settings.PythonCommand = saved;
+        await vm.Settings.ReloadBackendAsync();
+        Check(vm.Settings.Env != null && !vm.Settings.EnvProblem && Loc.T("nav_convert") != "nav_convert",
+              $"restored command → env ok ({vm.Settings.EnvPython})");
     }
 
     /// <summary>Nạp hai PDF gần như cùng lúc: chỉ lần nạp sau cùng được dùng.</summary>
