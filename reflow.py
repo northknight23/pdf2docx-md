@@ -366,6 +366,10 @@ class _Builder:
         """Không có mục lục PDF: chữ to hẳn so với thân bài → Heading."""
         size = _dominant((l["size"], len(l["text"].strip())) for l in lines) or 0
         ratio = size / self.layout.body_size if self.layout.body_size else 1
+        # Dòng ngắn dạng "Chapter 1:", "Prologue", "Epilogue", "Interlude"… chỉ cần to hơn thân bài một chút
+        # (nhiều PDF light novel: tiêu đề 17,2 so với chữ 15 — dưới ngưỡng 1,3) → tiêu đề chương
+        if ratio >= 1.08 and len(para.text) <= 120 and _CHAPTER_TITLE.match(para.text.strip()):
+            return 1
         if ratio >= 1.3 and len(para.text) <= 150 and sum(c.isalpha() for c in para.text) >= 2:
             return 1 if ratio >= 1.6 else 2
         return 0
@@ -390,6 +394,11 @@ class _Builder:
                 cur.append(line)
         groups.append(cur)
         return [_Para(g, centered=False, first_indented=g[0]["x0"] - left >= 0.5 * size) for g in groups]
+
+
+_CHAPTER_TITLE = re.compile(
+    r"^(chapter|chương|prologue|epilogue|interlude|afterword|side\s*story|extra(\s*chapter)?|bonus\s*(chapter|story)|"
+    r"intermission|final\s*chapter)\b[\s\d:.\-–—IVXLC]*", re.I)
 
 
 def _match_toc(lines, entries):
