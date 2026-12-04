@@ -27,6 +27,9 @@ Mỗi file .md được tải lên là một chương. Dịch đầy đủ, trun
 - Ngôi kể: (ví dụ: ngôi thứ nhất, người kể xưng "tôi")
 - Giọng văn: (ví dụ: hài hước, tự nhiên; tránh văn dịch)
 - Viết như văn tiếng Việt: bỏ "đã / sẽ / đang" khi ngữ cảnh đã rõ; tránh "việc + động từ", "một cách + tính từ".
+- Thán từ (Yeah, Ah, Oh, Oops, Oof…) **không dịch một-đổi-một** thành Ừ / À / Ồ / Ôi / Ối: diễn tả cảm xúc bằng
+  trợ từ cuối câu (nhỉ, mà, đấy, chứ…) hoặc cụm khẩu ngữ ("Thôi chết", "Phải rồi nhỉ", "Phũ thật đấy"), hoặc bỏ hẳn.
+  Bỏ/đổi thán từ không bị coi là "bỏ đoạn". Không mở liên tiếp nhiều câu thoại bằng thán từ.
 
 ## Xưng hô
 

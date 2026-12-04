@@ -9,8 +9,16 @@ using PdfToWord.Services;
 
 namespace PdfToWord.ViewModels;
 
-public partial class ImageCard(int no, string orig, string? replacement, string chapter) : ObservableObject
+public partial class ImageCard(int no, string orig, string? replacement, string chapter,
+                               bool origMissing = false, double? similarity = null, bool suspicious = false) : ObservableObject
 {
+    public bool OrigMissing { get; } = origMissing;
+    public double? Similarity { get; } = similarity;
+    /// <summary>Ảnh thay trông khác hẳn ảnh gốc → nhiều khả năng gán nhầm số.</summary>
+    public bool Suspicious { get; } = suspicious;
+    public string WarningText => OrigMissing ? Loc.T("w_img_orig_missing")
+        : Suspicious ? Loc.T("w_img_suspicious", ("pct", (int)Math.Round((Similarity ?? 0) * 100))) : "";
+    public bool HasWarning => WarningText.Length > 0;
     public int No { get; } = no;
     public string Orig { get; } = orig;
     public string? Replacement { get; } = replacement;
@@ -22,6 +30,17 @@ public partial class ImageCard(int no, string orig, string? replacement, string 
     public BitmapImage? ReplThumb { get; } = replacement == null ? null : ConvertViewModel.LoadBitmap(replacement, 240);
 }
 
+/// <summary>Ảnh trong anh-thay-the/ chưa rõ thuộc ảnh gốc nào (tên không có số), kèm gợi ý theo nội dung.</summary>
+public record UnassignedImage(string Path, string Name, int? SuggestNo, double Score)
+{
+    public BitmapImage? Thumb { get; } = ConvertViewModel.LoadBitmap(Path, 200);
+    public bool HasSuggestion => SuggestNo != null;
+    public string SuggestText => SuggestNo is int n
+        ? Loc.T("w_img_suggest", ("no", n), ("pct", (int)Math.Round(Score * 100)))
+        : Loc.T("w_img_no_suggest");
+    public string AssignLabel => SuggestNo is int n ? Loc.T("w_img_assign", ("no", n)) : "";
+}
+
 /// <summary>Trang Ảnh thay thế: kéo ảnh mới thả vào ô của ảnh gốc → chép vào anh-thay-the/ đúng số.</summary>
 public partial class ImagesViewModel(MainViewModel main) : ObservableObject, IPage
 {
@@ -30,6 +49,10 @@ public partial class ImagesViewModel(MainViewModel main) : ObservableObject, IPa
 
     public MainViewModel Main { get; } = main;
     public ObservableCollection<ImageCard> Cards { get; } = [];
+    public ObservableCollection<UnassignedImage> Unassigned { get; } = [];
+    [ObservableProperty] private string _unassignedHeader = "";
+    public bool HasUnassigned => Unassigned.Count > 0;
+    public bool CanAssignAll => Unassigned.Any(u => u.HasSuggestion);
 
     [ObservableProperty] private string _notes = "";
     [ObservableProperty] private bool _isEmpty;
@@ -44,6 +67,15 @@ public partial class ImagesViewModel(MainViewModel main) : ObservableObject, IPa
     {
         OnPropertyChanged(nameof(HasFolder));
         Cards.Clear();
+        Unassigned.Clear();
+        NotifyUnassigned();
+    }
+
+    void NotifyUnassigned()
+    {
+        UnassignedHeader = Loc.T("w_img_unassigned", ("n", Unassigned.Count));
+        OnPropertyChanged(nameof(HasUnassigned));
+        OnPropertyChanged(nameof(CanAssignAll));
     }
 
     CancellationTokenSource? _refreshCts;
@@ -58,19 +90,27 @@ public partial class ImagesViewModel(MainViewModel main) : ObservableObject, IPa
         if (!HasFolder)
         {
             Cards.Clear();
+            Unassigned.Clear();
+            NotifyUnassigned();
             Notes = "";
             IsEmpty = false;
+            Loading = false;
             return;
         }
         Loading = true;
         JsonObject r;
         List<ImageCard> cards;
+        List<UnassignedImage> pending;
         try
         {
             r = await Backend.CallAsync(["images", Main.ExportFolder], null, cts.Token);
             cards = await Task.Run(() => r["images"]!.AsArray().Select(n => new ImageCard(
                 n!["no"]!.GetValue<int>(), n["orig"]!.GetValue<string>(), n["replacement"]?.GetValue<string>(),
-                n["chapter"]?.GetValue<string>() ?? "")).ToList(), cts.Token);
+                n["chapter"]?.GetValue<string>() ?? "", n["orig_missing"]?.GetValue<bool>() == true,
+                n["similarity"]?.GetValue<double>(), n["suspicious"]?.GetValue<bool>() == true)).ToList(), cts.Token);
+            pending = await Task.Run(() => (r["unassigned"] as JsonArray ?? []).Select(n => new UnassignedImage(
+                n!["path"]!.GetValue<string>(), n["name"]!.GetValue<string>(),
+                n["suggest"]?["no"]?.GetValue<int>(), n["suggest"]?["score"]?.GetValue<double>() ?? 0)).ToList(), cts.Token);
         }
         catch (OperationCanceledException)
         {
@@ -90,12 +130,10 @@ public partial class ImagesViewModel(MainViewModel main) : ObservableObject, IPa
         // Chỉ thay danh sách khi đã có kết quả đầy đủ — không Clear() trước rồi chờ
         Cards.Clear();
         foreach (var c in cards) Cards.Add(c);
-        var notes = new List<string>();
-        if (r["unnamed"] is JsonArray { Count: > 0 } un)
-            notes.Add(Loc.T("w_img_unnamed", ("files", string.Join(", ", un))));
-        if (r["unknown"] is JsonArray { Count: > 0 } uk)
-            notes.Add(Loc.T("w_img_unknown", ("files", string.Join(", ", uk))));
-        Notes = string.Join("\n", notes);
+        Unassigned.Clear();
+        foreach (var u in pending) Unassigned.Add(u);
+        NotifyUnassigned();
+        Notes = "";
         IsEmpty = Cards.Count == 0;
         Loading = false;
     }
@@ -103,8 +141,15 @@ public partial class ImagesViewModel(MainViewModel main) : ObservableObject, IPa
     public static bool IsImageFile(string path) =>
         ImageExts.Contains(Path.GetExtension(path).ToLowerInvariant());
 
-    /// <summary>Chép ảnh mới thành anh-thay-the/&lt;số&gt;.&lt;đuôi&gt;; ảnh thay cũ của số đó đưa vào Thùng rác.</summary>
+    /// <summary>Ảnh mới cho một ô: ảnh từ ngoài → chép thành anh-thay-the/&lt;số&gt;.&lt;đuôi&gt;; ảnh đã nằm trong
+    /// anh-thay-the/ (ảnh chưa gán) → đổi tên thành "&lt;số&gt; - &lt;tên cũ&gt;". Ảnh thay cũ của số đó vào Thùng rác.</summary>
     public async Task ReplaceAsync(ImageCard card, string source)
+    {
+        await PlaceAsync(card, source);
+        await RefreshAsync();
+    }
+
+    async Task PlaceAsync(ImageCard card, string source)
     {
         if (!IsImageFile(source))
         {
@@ -114,21 +159,46 @@ public partial class ImagesViewModel(MainViewModel main) : ObservableObject, IPa
         try
         {
             Directory.CreateDirectory(_replaceDir);
-            var digits = Path.GetFileNameWithoutExtension(card.Orig).Length;
-            var dest = Path.Combine(_replaceDir, card.No.ToString(new string('0', Math.Max(2, digits)))
-                                                 + Path.GetExtension(source).ToLowerInvariant());
+            var digits = Math.Max(2, Path.GetFileNameWithoutExtension(card.Orig).Length);
+            var number = card.No.ToString(new string('0', Math.Min(digits, 4)));
+            var inside = string.Equals(Path.GetDirectoryName(Path.GetFullPath(source)), Path.GetFullPath(_replaceDir),
+                                       StringComparison.OrdinalIgnoreCase);
+            var dest = Path.Combine(_replaceDir, inside
+                ? $"{number} - {Path.GetFileName(source)}"
+                : number + Path.GetExtension(source).ToLowerInvariant());
             if (string.Equals(Path.GetFullPath(source), Path.GetFullPath(dest), StringComparison.OrdinalIgnoreCase))
                 return;
             foreach (var old in new[] { card.Replacement, dest })
-                if (old != null && File.Exists(old))
+                if (old != null && File.Exists(old)
+                    && !string.Equals(Path.GetFullPath(old), Path.GetFullPath(source), StringComparison.OrdinalIgnoreCase))
                     FileSystem.DeleteFile(old, UIOption.OnlyErrorDialogs, RecycleOption.SendToRecycleBin);
-            File.Copy(source, dest);
+            if (inside) File.Move(source, dest);
+            else File.Copy(source, dest);
             File.SetLastWriteTime(dest, DateTime.Now); // trùng số thì file mới hơn thắng
         }
         catch (Exception e)
         {
             Dialogs.Error("err_io", new JsonObject { ["detail"] = e.Message });
         }
+    }
+
+    /// <summary>Gán một ảnh chưa gán vào số gợi ý.</summary>
+    [RelayCommand]
+    async Task AssignAsync(UnassignedImage? u)
+    {
+        if (u?.SuggestNo is not int no || Cards.FirstOrDefault(c => c.No == no) is not ImageCard card) return;
+        await ReplaceAsync(card, u.Path);
+    }
+
+    /// <summary>Gán mọi ảnh có gợi ý chắc chắn (mỗi số chỉ nhận một ảnh — trùng thì để lại cho người dùng).</summary>
+    [RelayCommand]
+    async Task AssignAllAsync()
+    {
+        var picks = Unassigned.Where(u => u.SuggestNo != null).GroupBy(u => u.SuggestNo!.Value)
+                              .Where(g => g.Count() == 1).Select(g => g.First()).ToList();
+        foreach (var u in picks)
+            if (Cards.FirstOrDefault(c => c.No == u.SuggestNo) is ImageCard card)
+                await PlaceAsync(card, u.Path);
         await RefreshAsync();
     }
 

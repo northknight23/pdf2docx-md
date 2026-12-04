@@ -138,6 +138,13 @@ Giao diện kiểu Windows 11 (thanh điều hướng bên trái, sáng/tối), 
 - **Sổ tay**: sửa sổ tay mặc định hoặc sổ tay của thư mục dịch (Ctrl+S để lưu).
 - **Ảnh thay thế**: kéo ảnh mới thả vào ô của ảnh gốc; ảnh được chép vào `anh-thay-the/` đúng số
   (ảnh thay cũ được đưa vào Thùng rác).
+  - Tên ảnh trong `anh-thay-the/` phải **bắt đầu bằng số** (`03.png`, `03 - viet hoa.jpg`) hoặc dạng `anh 3`,
+    `img_003`; tên khác (vd. `FzjcILbWcAocV4G.jpg` tải từ Twitter/X) vào mục **Ảnh chưa gán** thay vì bị đoán số.
+  - Ảnh chưa gán được **so nội dung** với ảnh gốc (vân tay ảnh, bền với đổi kích thước/định dạng/chữ Việt hoá) để
+    gợi ý "Giống Ảnh 12 (92%)". *Gán* (hoặc *Gán tất cả theo gợi ý*) đổi tên thành `12 - <tên cũ>`; gợi ý sai thì kéo
+    ảnh thả vào đúng ô.
+  - Ảnh đã gán mà khác hẳn ảnh gốc được đánh dấu *Có thể gán nhầm*; ảnh gốc bị xoá khỏi `anh-goc/` được báo
+    *Thiếu file ảnh gốc* (khi nhập, ảnh đó bị bỏ khỏi file Word — xuất lại .md để tạo lại `anh-goc/`).
 - **Cài đặt**: ngôn ngữ, sáng/tối, model mặc định, lệnh Python, kiểm tra môi trường.
 
 Sửa giao diện: mở `wpf/PdfToWord.sln` bằng Visual Studio rồi bấm F5. Giao diện nằm trong `wpf/PdfToWord/Views/*.xaml`
@@ -169,6 +176,7 @@ converter.py      điều phối chuyển đổi, chạy trong process riêng, b
 reflow.py         engine "Liền mạch (để dịch)": đọc PDF thành mô hình sách + ghi ra Word
 translate.py      xuất mỗi chương một file .md để dịch, nhập bản dịch + kiểm tra
 editor.py         trang Biên tập: đọc chương gốc ↔ dịch, lưu sửa tay, dịch lại một đoạn
+imagematch.py     nhận ra ảnh thay thế ứng với ảnh gốc nào theo nội dung ảnh
 terms.py          kiểm tra thuật ngữ: từ mới chưa có trong sổ tay, thuật ngữ dịch lệch
 series.py         thư viện bộ truyện: tìm bộ của một tập, sổ tay bộ, danh sách tập
 so-tay-mau.md     sổ tay mẫu cho bộ truyện mới

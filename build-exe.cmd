@@ -11,6 +11,13 @@ if errorlevel 1 (
     exit /b 1
 )
 copy /y wpf\publish\PdfToWord.exe PdfToWord.exe >nul
+if errorlevel 1 (
+    echo.
+    echo Khong ghi duoc PdfToWord.exe - app dang mo? Dong PdfToWord roi chay lai build-exe.cmd.
+    rmdir /s /q wpf\publish
+    pause
+    exit /b 1
+)
 rmdir /s /q wpf\publish
 echo.
 echo Da tao PdfToWord.exe

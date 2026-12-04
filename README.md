@@ -146,6 +146,15 @@ Windows 11 style interface (left navigation, light/dark); source in `wpf/`. UI s
 - **Glossary**: edit the default glossary or the translation folder's glossary (Ctrl+S to save).
 - **Images**: drop a new image onto the original; it is copied into `anh-thay-the/` with the right number
   (an older replacement goes to the Recycle Bin).
+  - File names in `anh-thay-the/` must **start with the number** (`03.png`, `03 - localized.jpg`) or look like
+    `anh 3`, `img_003`; other names (e.g. `FzjcILbWcAocV4G.jpg` saved from Twitter/X) go to **Unassigned images**
+    instead of having a number guessed.
+  - Unassigned images are **compared by content** with the originals (image fingerprints, robust to resizing,
+    format changes and localized text) to suggest "Looks like image 12 (92%)". *Assign* (or *Assign all as
+    suggested*) renames the file to `12 - <old name>`; if a suggestion is wrong, drag the image onto the right card.
+  - Assigned images that look nothing like the original are flagged *Possibly wrong*; originals deleted from
+    `anh-goc/` are flagged *Original image file missing* (on import that image is left out of the Word file —
+    export again to recreate `anh-goc/`).
 - **Settings**: language, light/dark, default model, Python command, environment check.
 
 To edit the interface, open `wpf/PdfToWord.sln` in Visual Studio and press F5. Layout lives in `wpf/PdfToWord/Views/*.xaml`
@@ -177,6 +186,7 @@ converter.py      conversion orchestration; runs in a separate process and repor
 reflow.py         "Reflow" engine: parses the PDF into a book model and writes it to Word
 translate.py      exports one .md per chapter for translation, imports and checks translations
 editor.py         Editor page: chapter original ↔ translation, manual edits, retranslate one paragraph
+imagematch.py     matches replacement images to originals by image content
 terms.py          term check: new terms not in the glossary, terms translated differently
 series.py         series library: finds a volume's series, series glossary, volume list
 so-tay-mau.md     glossary template for new series

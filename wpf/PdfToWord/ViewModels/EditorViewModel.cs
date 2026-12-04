@@ -19,6 +19,10 @@ public partial class ParagraphRow : ObservableObject
     public string Source { get; init; } = "";
     public bool Edited { get; init; }
     public List<string> Flags { get; init; } = [];
+    /// <summary>Có vấn đề thật (chưa dịch, còn tiếng Anh, rút gọn, từ cấm) — không tính cờ thán từ.</summary>
+    public bool HasWarnings { get; init; }
+    /// <summary>Đoạn dịch mở đầu bằng Ừ / À / Ồ / Ôi / Ối… (lọc riêng để soát lại văn phong).</summary>
+    public bool IsInterjection { get; init; }
 
     public string OriginalTranslation { get; set; } = "";
     public bool OriginalReviewed { get; set; }
@@ -69,13 +73,14 @@ public partial class EditorViewModel : ObservableObject, IPage, IGuardedPage
     {
         var f = Filter;
         Filters = [new("all", Loc.T("w_ed_filter_all")), new("warn", Loc.T("w_ed_filter_warn")),
-                   new("unrev", Loc.T("w_ed_filter_unrev"))];
+                   new("unrev", Loc.T("w_ed_filter_unrev")), new("interj", Loc.T("w_ed_filter_interj"))];
         Filter = f;
     }
 
     bool Matches(ParagraphRow r)
     {
-        if (Filter == "warn" && !r.HasFlags) return false;
+        if (Filter == "warn" && !r.HasWarnings) return false;
+        if (Filter == "interj" && !r.IsInterjection) return false;
         if (Filter == "unrev" && r.Reviewed) return false;
         var q = Search.Trim();
         return q.Length == 0 || r.Source.Contains(q, StringComparison.CurrentCultureIgnoreCase)
@@ -181,12 +186,17 @@ public partial class EditorViewModel : ObservableObject, IPage, IGuardedPage
                 Id = p["id"]!.GetValue<int>(), Code = p["code"]!.GetValue<string>(), Heading = p["heading"]!.GetValue<int>(),
                 Source = p["source"]!.GetValue<string>(), Edited = p["edited"]?.GetValue<bool>() == true,
                 Flags = p["flags"]!.AsArray().Select(f => Loc.T("w_flag_" + f!["key"]!.GetValue<string>(), f["params"] as JsonObject)).ToList(),
+                HasWarnings = p["flags"]!.AsArray().Any(f => f!["key"]!.GetValue<string>() != "interjection"),
+                IsInterjection = p["flags"]!.AsArray().Any(f => f!["key"]!.GetValue<string>() == "interjection"),
                 OriginalTranslation = tr, OriginalReviewed = rev, Translation = tr, Reviewed = rev,
             };
             row.PropertyChanged += OnRowChanged;
             Rows.Add(row);
         }
         Loading = false;
+        // Mở từ trang Dịch với bộ lọc "Có cảnh báo" nhưng chương chỉ bị báo vì thán từ → lọc thán từ
+        if (Filter == "warn" && !Rows.Any(r => r.HasWarnings))
+            Filter = Rows.Any(r => r.IsInterjection) ? "interj" : "all";
         Render();
     }
 

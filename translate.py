@@ -287,7 +287,31 @@ def paragraph_flags(source, translation_md, rules=()):
     for bad, good, pat in rules:
         if pat.search(plain):
             flags.append(("banned", {"term": bad, "fix": good or "—"}))
+    word = opening_interjection(plain)
+    if word:
+        flags.append(("interjection", {"word": word}))  # chỉ để lọc ở trang Biên tập, không phải lỗi
     return flags
+
+
+# Thán từ mở đầu câu hay bị dịch một-đổi-một từ Yeah / Ah / Oh / Oops / Oof… (xem sổ tay, mục Văn phong).
+# Từ dài: theo sau là dấu câu hoặc khoảng trắng ("Ôi chết"). Từ một chữ cái (A, Á, Ê): chỉ khi theo sau là dấu câu.
+# Không tính Hả / Hừm / Hửm / Chà: sổ tay cho phép dùng (Huh → Hả, Hmm → Hừm, Wow → Chà).
+_INTERJ_LONG = ("Ừm", "Ừ", "Ồ", "Ôi", "Ối", "Ơ", "Ủa", "Ui", "Úi", "Ái", "À")
+_INTERJ_SHORT = ("A", "Á", "Ê")
+INTERJECTION_MIN = 6        # một chương có từ chừng này đoạn mở đầu bằng thán từ…
+INTERJECTION_RATIO = 0.03   # …và chiếm từ chừng này số đoạn đã dịch → cảnh báo
+
+
+def opening_interjection(plain):
+    """Thán từ mở đầu đoạn dịch ("Ừ, anh nghĩ…" → "Ừ"), hoặc None."""
+    s = plain.lstrip(" \t“\"'‘—–-(")
+    for w in _INTERJ_LONG:
+        if s.startswith(w) and (len(s) == len(w) or s[len(w)] in " ,.!?…;:—–-”\""):
+            return w
+    for w in _INTERJ_SHORT:
+        if s.startswith(w) and len(s) > len(w) and s[len(w)] in ",.!?…—–”\"":
+            return w
+    return None
 
 
 def load_skipped(folder):
@@ -331,13 +355,15 @@ def is_export_folder(folder):
 
 
 def _image_number(filename):
-    """Số ảnh trong tên file ảnh thay thế: "03.png", "03 - viet hoa.jpg", "anh 3.png", "img_003.png"."""
+    """Số ảnh trong tên file ảnh thay thế: "03.png", "03 - viet hoa.jpg", "anh 3.png", "img_003.png".
+
+    Không đoán theo chữ số nằm lẫn trong tên (tên kiểu "FzjclLbWcAocV4G.jpg" từng bị gán nhầm vào ảnh 4):
+    tên không rõ số → None (trang Ảnh thay thế gợi ý ảnh gốc giống nhất để gán)."""
     stem = os.path.splitext(filename)[0]
-    m = re.match(r"^\s*(\d+)", stem) or re.search(r"(?:anh|ảnh|img|image|pic)\D{0,3}(\d+)", stem, re.I)
-    if m:
-        return int(m.group(1))
-    nums = re.findall(r"\d+", stem)
-    return int(nums[0]) if len(nums) == 1 else None
+    m = (re.match(r"^\s*(\d+)(?!\d)(?:\s*[-_.)\]]|\s|$)", stem)
+         or re.match(r"^\s*(?:anh|ảnh|img|image|pic)[\s_\-.]{0,3}(\d+)(?!\d)", stem, re.I))
+    n = int(m.group(1)) if m else None
+    return n if n is not None and n <= 999 else None  # "2024-01-05 bia.png" là ngày, không phải số ảnh
 
 
 def _read_image(path):
@@ -367,7 +393,7 @@ def load_book(folder):
     """
     with open(os.path.join(folder, DATA_DIR, "book.json"), encoding="utf-8") as f:
         m = json.load(f)
-    notes = {"replaced": [], "unknown": [], "bad": [], "unnamed": []}
+    notes = {"replaced": [], "unknown": [], "bad": [], "unnamed": [], "missing": []}
     repl = {}
     repl_dir = os.path.join(folder, REPLACE_DIR)
     if os.path.isdir(repl_dir):
@@ -385,8 +411,13 @@ def load_book(folder):
             numbers.add(it["no"])
             # bố cục mới: anh-goc/03.jpeg; thư mục xuất trước đây: _du-lieu/img_003.jpeg
             path = os.path.join(folder, it["path"]) if "path" in it else os.path.join(folder, DATA_DIR, it["file"])
-            with open(path, "rb") as f:
-                data = f.read()
+            data = None
+            if os.path.isfile(path):
+                with open(path, "rb") as f:
+                    data = f.read()
+            elif it["no"] not in repl:
+                notes["missing"].append(it["no"])  # ảnh gốc bị xoá, không có ảnh thay → bỏ ảnh này
+                continue
             if it["no"] in repl:
                 new = _read_image(os.path.join(repl_dir, repl[it["no"]]))
                 if new:
@@ -394,6 +425,9 @@ def load_book(folder):
                     notes["replaced"].append(it["no"])
                 else:
                     notes["bad"].append(repl[it["no"]])
+            if data is None:  # thiếu ảnh gốc và ảnh thay hỏng
+                notes["missing"].append(it["no"])
+                continue
             it = dict(it, data=data)
         items.append(it)
     notes["unknown"] = [f for no, f in sorted(repl.items()) if no not in numbers]
@@ -507,6 +541,10 @@ def import_folder(folder):
     if img_notes["bad"]:
         warnings.append(("warn_img_bad", {"files": ", ".join(img_notes["bad"])}))
         report.append("- Không đọc được ảnh thay thế: " + ", ".join(img_notes["bad"]))
+    if img_notes["missing"]:
+        nos = ", ".join(str(n) for n in img_notes["missing"])
+        warnings.append(("warn_img_missing", {"nos": nos}))
+        report.append(f"- Thiếu file ảnh gốc, đã bỏ khỏi file Word: ảnh {nos} (xuất lại .md để tạo lại anh-goc/)")
     if img_notes["unnamed"]:
         warnings.append(("warn_img_unnamed", {"files": ", ".join(img_notes["unnamed"])}))
         report.append("- Ảnh thay thế không rõ số (tên phải bắt đầu bằng số ảnh): " + ", ".join(img_notes["unnamed"]))
@@ -555,6 +593,19 @@ def import_folder(folder):
                 warnings.append(("warn_tr_banned", {"chapter": name, "file": ch["file"], "term": bad, "fix": good or "—", "n": len(hit)}))
                 lines.append(f"- Dùng từ cấm “{bad}”" + (f" (nên dùng “{good}”)" if good else "")
                              + f" ở {len(hit)} đoạn: {_ranges(hit, width)}")
+        # Quá nhiều đoạn mở đầu bằng thán từ (Ừ, À, Ồ, Ôi, Ối…) → dấu hiệu dịch một-đổi-một
+        interj = {}
+        for i in got:
+            w = opening_interjection(_plain(translations[i]))
+            if w:
+                interj.setdefault(w, []).append(i)
+        n_interj = sum(len(v) for v in interj.values())
+        if n_interj >= INTERJECTION_MIN and n_interj >= INTERJECTION_RATIO * len(got):
+            words = ", ".join(f"{w} ×{len(v)}" for w, v in sorted(interj.items(), key=lambda kv: -len(kv[1])))
+            warnings.append(("warn_tr_interjections", {"chapter": name, "file": ch["file"], "n": n_interj,
+                                                       "words": words}))
+            lines.append(f"- {n_interj} đoạn mở đầu bằng thán từ ({words}) — xem lại, nhiều chỗ nên bỏ hoặc "
+                         f"đổi thành trợ từ cuối câu: {_ranges(sorted(i for v in interj.values() for i in v), width)}")
         status = "✓" if not lines else "⚠"
         report.append(f"## {status} {ch['file']} — {len(got)}/{len(ids)} đoạn")
         report.extend(lines or ["- Ổn"])

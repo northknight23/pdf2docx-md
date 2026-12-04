@@ -185,10 +185,32 @@ def cmd_images(args):
         numbers.add(it["no"])
         path = os.path.normpath(os.path.join(folder, it["path"])) if "path" in it else os.path.join(folder, translate.DATA_DIR,
                                                                                   it["file"])
-        images.append({"no": it["no"], "orig": path, "replacement": repl.get(it["no"]),
+        images.append({"no": it["no"], "orig": path, "orig_missing": not os.path.isfile(path),
+                       "replacement": repl.get(it["no"]),
                        "chapter": chapter, "width": it.get("w"), "height": it.get("h")})
-    emit({"images": images, "replace_dir": os.path.normpath(repl_dir), "unnamed": unnamed,
-          "unknown": [os.path.basename(p) for no, p in sorted(repl.items()) if no not in numbers]})
+    unknown = [p for no, p in sorted(repl.items()) if no not in numbers]
+    # Ảnh chưa gán = tên không rõ số + số không khớp ảnh nào. So nội dung với ảnh gốc để gợi ý.
+    pending = [os.path.normpath(os.path.join(repl_dir, f)) for f in unnamed] + unknown
+    unassigned = []
+    import imagematch
+    if imagematch.available():
+        origs = imagematch.fingerprints({im["no"]: im["orig"] for im in images})
+        for im in images:
+            if im["replacement"]:
+                s = imagematch.similarity(imagematch.fingerprint(im["replacement"]), origs.get(im["no"]))
+                im["similarity"] = s
+                im["suspicious"] = s is not None and s < imagematch.SUSPICIOUS
+        for p in pending:
+            fp = imagematch.fingerprint(p)
+            sug = imagematch.suggest(fp, origs) if fp is not None else None
+            ranked = imagematch.best_matches(fp, origs)[:3] if fp is not None else []
+            unassigned.append({"path": p, "name": os.path.basename(p),
+                               "suggest": {"no": sug[0], "score": sug[1]} if sug else None,
+                               "ranked": [{"no": no, "score": s} for s, no in ranked]})
+    else:
+        unassigned = [{"path": p, "name": os.path.basename(p), "suggest": None, "ranked": []} for p in pending]
+    emit({"images": images, "replace_dir": os.path.normpath(repl_dir), "unassigned": unassigned,
+          "unnamed": unnamed, "unknown": [os.path.basename(p) for p in unknown]})
 
 
 def cmd_library(args):

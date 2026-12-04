@@ -23,6 +23,58 @@
 
         <TextBlock DockPanel.Dock="Top" Style="{StaticResource Hint}" FontSize="13" Text="{s:T w_img_hint}" Margin="0,0,0,8"
                    Visibility="{Binding HasFolder, Converter={StaticResource Vis}}" />
+        <!-- Ảnh chưa gán: tên không cho biết số ảnh → gợi ý theo nội dung, kéo thả hoặc bấm Gán -->
+        <Border DockPanel.Dock="Top" Style="{StaticResource Card}" Padding="12,10"
+                Visibility="{Binding HasUnassigned, Converter={StaticResource Vis}}">
+            <StackPanel>
+                <DockPanel>
+                    <Button DockPanel.Dock="Right" Style="{StaticResource Accent}" Content="{s:T w_img_assign_all}"
+                            Command="{Binding AssignAllCommand}" Padding="12,4"
+                            Visibility="{Binding CanAssignAll, Converter={StaticResource Vis}}" />
+                    <TextBlock Text="{Binding UnassignedHeader}" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center" />
+                </DockPanel>
+                <TextBlock Style="{StaticResource Hint}" Text="{s:T w_img_unassigned_hint}" Margin="0,4,0,8" />
+                <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+                    <ItemsControl ItemsSource="{Binding Unassigned}" x:Name="UnassignedList">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <StackPanel Orientation="Horizontal" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate DataType="{x:Type vm:UnassignedImage}">
+                                <Border Width="170" Margin="0,0,10,4" Padding="6" CornerRadius="6" Cursor="SizeAll"
+                                        BorderThickness="1" BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
+                                        Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
+                                        MouseMove="OnUnassignedMouseMove" ToolTip="{Binding Name}">
+                                    <StackPanel>
+                                        <Image Source="{Binding Thumb}" Height="150" Stretch="Uniform" />
+                                        <TextBlock Style="{StaticResource Hint}" Text="{Binding Name}" TextTrimming="CharacterEllipsis"
+                                                   TextWrapping="NoWrap" Margin="0,4,0,0" />
+                                        <TextBlock Text="{Binding SuggestText}" FontSize="12" TextWrapping="Wrap" Margin="0,2,0,4">
+                                            <TextBlock.Style>
+                                                <Style TargetType="TextBlock">
+                                                    <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCautionBrush}" />
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding HasSuggestion}" Value="True">
+                                                            <Setter Property="Foreground" Value="{DynamicResource SystemFillColorSuccessBrush}" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </TextBlock.Style>
+                                        </TextBlock>
+                                        <Button Content="{Binding AssignLabel}" Padding="8,3"
+                                                Command="{Binding DataContext.AssignCommand, ElementName=UnassignedList}" CommandParameter="{Binding}"
+                                                Visibility="{Binding HasSuggestion, Converter={StaticResource Vis}}" />
+                                    </StackPanel>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
+            </StackPanel>
+        </Border>
+
         <TextBlock DockPanel.Dock="Top" Text="{Binding Notes}" TextWrapping="Wrap" Margin="0,0,0,8"
                    Foreground="{DynamicResource SystemFillColorCautionBrush}"
                    Visibility="{Binding Notes, Converter={StaticResource Vis}}" />
@@ -53,6 +105,9 @@
                                     </DockPanel>
                                     <TextBlock Style="{StaticResource Hint}" Text="{Binding Chapter}" TextTrimming="CharacterEllipsis"
                                                TextWrapping="NoWrap" ToolTip="{Binding Chapter}" />
+                                    <TextBlock Text="{Binding WarningText}" FontSize="12" TextWrapping="Wrap" Margin="0,2,0,0"
+                                               Foreground="{DynamicResource SystemFillColorCautionBrush}"
+                                               Visibility="{Binding HasWarning, Converter={StaticResource Vis}}" />
                                     <!-- Chưa thay: ảnh gốc lớn; đã thay: gốc → mới -->
                                     <Grid Height="190" Margin="0,8">
                                         <Image Source="{Binding OrigThumb}" Stretch="Uniform" Cursor="Hand"

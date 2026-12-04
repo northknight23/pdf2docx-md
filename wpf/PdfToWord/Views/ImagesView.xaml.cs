@@ -35,9 +35,28 @@ public partial class ImagesView : UserControl
         if (DroppedImage(e) is string path) await vm.ReplaceAsync(card, path);
     }
 
+    /// <summary>Kéo một ảnh chưa gán (thả vào ô ảnh gốc như thả file từ Explorer).</summary>
+    void OnUnassignedMouseMove(object sender, MouseEventArgs e)
+    {
+        if (e.LeftButton != MouseButtonState.Pressed || sender is not FrameworkElement { DataContext: UnassignedImage u } el)
+            return;
+        if (e.OriginalSource is Button || (e.OriginalSource as DependencyObject)?.FindParent<Button>() != null) return;
+        DragDrop.DoDragDrop(el, new DataObject(DataFormats.FileDrop, new[] { u.Path }), DragDropEffects.Move | DragDropEffects.Copy);
+    }
+
     void OnImageClick(object sender, MouseButtonEventArgs e)
     {
         if (sender is FrameworkElement { Tag: string path } && DataContext is ImagesViewModel vm)
             vm.OpenImageCommand.Execute(path);
+    }
+}
+
+static class VisualTreeExtensions
+{
+    public static T? FindParent<T>(this DependencyObject d) where T : DependencyObject
+    {
+        for (var p = System.Windows.Media.VisualTreeHelper.GetParent(d); p != null; p = System.Windows.Media.VisualTreeHelper.GetParent(p))
+            if (p is T t) return t;
+        return null;
     }
 }

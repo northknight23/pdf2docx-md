@@ -106,6 +106,20 @@ public partial class App : Application
             await Snap(pw, dir, "page_picker");
             pw.Close();
         }
+        if (vm.Translate.HasFolder && Environment.GetEnvironmentVariable("PDF2WORD_SNAPSHOT_IMAGES") is { Length: > 0 })
+        {
+            vm.GoTo(vm.Images);
+            await Task.Delay(4000);
+            await Snap(window, dir, "images");
+            await vm.Images.AssignAllCommand.ExecuteAsync(null);
+            await Task.Delay(4000);
+            await Snap(window, dir, "images_after");
+            var rd = System.IO.Path.Combine(vm.ExportFolder, "anh-thay-the");
+            System.IO.File.WriteAllLines(System.IO.Path.Combine(dir, "images_after.txt"),
+                System.IO.Directory.GetFiles(rd).Select(System.IO.Path.GetFileName).Select(f => f!)
+                    .Append($"unassigned left: {vm.Images.Unassigned.Count}")
+                    .Append($"suspicious: {string.Join(",", vm.Images.Cards.Where(c => c.Suspicious).Select(c => c.No))}"));
+        }
         if (vm.Translate.HasFolder && Environment.GetEnvironmentVariable("PDF2WORD_SNAPSHOT_TERMS") is { Length: > 0 })
         {
             vm.GoTo(vm.Terms);
