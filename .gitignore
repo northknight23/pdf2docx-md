@@ -9,3 +9,5 @@ wpf/.vs/
 # exe build tu wpf/ (chay build-exe.cmd)
 PdfToWord.exe
 wpf/publish/
+# lich su so tay (app tu cat moi lan luu)
+_so-tay-lich-su/

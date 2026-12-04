@@ -170,7 +170,9 @@ public class GlossaryDoc
 
     static string Clean(string s) => s.Replace("\r", " ").Replace("\n", " ").Replace("|", "/").Trim();
 
-    static string Row(IEnumerable<string> cells) => "| " + string.Join(" | ", cells.Select(Clean)) + " |";
+    /// <summary>"| a | b |"; ô trống ghi "| |" như cách viết tay thường gặp (không thành hai dấu cách).</summary>
+    static string Row(IEnumerable<string> cells) =>
+        "|" + string.Concat(cells.Select(c => Clean(c) is { Length: > 0 } t ? $" {t} |" : " |"));
 
     /// <summary>Thay bảng trong mục bằng các dòng mới (giữ dòng tiêu đề bảng nếu đã có).</summary>
     static void ReplaceTable(List<string> lines, string[] defaultHeader, int columns, List<string[]> rows)
