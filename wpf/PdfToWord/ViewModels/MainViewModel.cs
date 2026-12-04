@@ -363,6 +363,9 @@ public partial class MainViewModel : ObservableObject
             if (_jobSpec?["kind"]?.GetValue<string>() is "import" or "translate")
                 text += "\n\n" + Loc.T("tr_see_report", ("name", "_bao-cao-kiem-tra.md"));
             Dialogs.Warn(text);
+            // Sổ tay bộ ngắn hơn hẳn sổ tay riêng của tập → đưa tới trang Sổ tay (có nút "Dùng sổ tay của tập này cho cả bộ")
+            if (_warnRaw.Any(w => w.key == "warn_glossary_kept") && Dialogs.Confirm(Loc.T("w_gl_kept_after_job")))
+                GoTo(Glossary);
         }
     }
 

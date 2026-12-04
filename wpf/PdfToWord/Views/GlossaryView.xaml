@@ -13,16 +13,67 @@
     <DockPanel>
         <TextBlock DockPanel.Dock="Top" Style="{StaticResource PageTitle}" Text="{s:T nav_glossary}" />
 
+        <!-- Tập đang mở dùng sổ tay nào -->
+        <Border DockPanel.Dock="Top" Style="{StaticResource Card}" x:Name="StatusCard">
+            <DockPanel>
+                <Button DockPanel.Dock="Right" Style="{StaticResource Accent}" Content="{s:T w_gl_adopt}" VerticalAlignment="Center"
+                        Command="{Binding AdoptCommand}" Margin="12,0,0,0"
+                        Visibility="{Binding CanAdopt, Converter={StaticResource Vis}}" />
+                <TextBlock DockPanel.Dock="Left" FontSize="18" VerticalAlignment="Top" Margin="0,1,10,0">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock" BasedOn="{StaticResource Icon}">
+                            <Setter Property="Text" Value="&#xE82D;" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding StatusWarn}" Value="True">
+                                    <Setter Property="Text" Value="&#xE7BA;" />
+                                    <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCautionBrush}" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
+                <StackPanel>
+                    <TextBlock Text="{Binding StatusText}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                    <TextBlock Text="{Binding StatusDetail}" TextWrapping="Wrap" Margin="0,2,0,0"
+                               Visibility="{Binding StatusDetail, Converter={StaticResource Vis}}">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding StatusWarn}" Value="True">
+                                        <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCautionBrush}" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
         <Border DockPanel.Dock="Top" Style="{StaticResource Card}">
             <StackPanel>
                 <DockPanel>
-                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top">
+                    <WrapPanel DockPanel.Dock="Right" VerticalAlignment="Top">
                         <Button Style="{StaticResource Accent}" Content="{s:T w_save}" Command="{Binding SaveCommand}"
-                                Padding="16,6" />
-                        <Button Content="{s:T w_reload}" Command="{Binding LoadCommand}" Margin="8,0,0,0" />
-                        <Button Content="{s:T w_open_editor}" Command="{Binding OpenEditorCommand}" Margin="8,0,0,0" />
-                    </StackPanel>
-                    <WrapPanel>
+                                Padding="16,6" Margin="8,0,0,4" />
+                        <Button Content="{s:T w_reload}" Command="{Binding LoadCommand}" Margin="8,0,0,4" />
+                        <Button Content="{s:T w_gl_copy}" Command="{Binding CopyForClaudeCommand}" Margin="8,0,0,4" />
+                        <Button Content="{s:T w_gl_sync_all}" Command="{Binding SyncAllCommand}" Margin="8,0,0,4"
+                                Visibility="{Binding IsSeriesMode, Converter={StaticResource Vis}}" />
+                        <Button ToolTip="{s:T w_open_editor}" Command="{Binding OpenEditorCommand}" Margin="8,0,0,4">
+                            <TextBlock Style="{StaticResource Icon}" Text="&#xE8A7;" FontSize="14" />
+                        </Button>
+                    </WrapPanel>
+                    <TextBlock Text="{Binding EditingLabel}" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center"
+                               TextWrapping="Wrap" />
+                </DockPanel>
+                <TextBlock Style="{StaticResource Hint}" Text="{s:T w_gl_hint}" Margin="0,6,0,0"
+                           Visibility="{Binding IsSeriesMode, Converter={StaticResource Vis}, ConverterParameter=not}" />
+                <TextBlock Style="{StaticResource Hint}" Text="{s:T w_gl_series_note}" Margin="0,6,0,0"
+                           Visibility="{Binding IsSeriesMode, Converter={StaticResource Vis}}" />
+                <Expander Header="{s:T w_gl_advanced}" Margin="0,8,0,0">
+                    <WrapPanel Margin="0,6,0,0">
                         <RadioButton GroupName="gl" Content="{Binding SeriesLabel}" Margin="0,0,16,4"
                                      IsEnabled="{Binding HasSeries}"
                                      IsChecked="{Binding Mode, Converter={StaticResource Eq}, ConverterParameter=series}" />
@@ -31,11 +82,7 @@
                         <RadioButton GroupName="gl" Content="{s:T w_gl_folder}" Margin="0,0,0,4" IsEnabled="{Binding HasFolder}"
                                      IsChecked="{Binding Mode, Converter={StaticResource Eq}, ConverterParameter=folder}" />
                     </WrapPanel>
-                </DockPanel>
-                <TextBlock Style="{StaticResource Hint}" Text="{s:T w_gl_hint}" Margin="0,8,0,0"
-                           Visibility="{Binding IsSeriesMode, Converter={StaticResource Vis}, ConverterParameter=not}" />
-                <TextBlock Style="{StaticResource Hint}" Text="{s:T w_gl_series_note}" Margin="0,8,0,0"
-                           Visibility="{Binding IsSeriesMode, Converter={StaticResource Vis}}" />
+                </Expander>
             </StackPanel>
         </Border>
 

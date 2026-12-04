@@ -307,6 +307,52 @@ def cmd_term_ignore(args):
         emit({"error": "err_io", "params": {"detail": str(e)}})
 
 
+def cmd_glossary_info(args):
+    """glossary-info <thư mục tập> — sổ tay nào đang áp cho tập + trạng thái bản sao trong tập."""
+    import glossary
+    emit(glossary.status(args[0]))
+
+
+def cmd_glossary_save(args):
+    """glossary-save <file sổ tay> — stdin: nội dung mới. Cất bản cũ vào lịch sử; sổ tay bộ → chép cho các tập."""
+    import glossary
+    text = sys.stdin.buffer.read().decode("utf-8-sig")
+    try:
+        emit(glossary.save_and_sync(args[0], text))
+    except OSError as e:
+        emit({"error": "err_io", "params": {"detail": str(e)}})
+
+
+def cmd_glossary_history(args):
+    """glossary-history <file sổ tay> [mã bản] — danh sách các bản đã cất, hoặc nội dung một bản."""
+    import glossary
+    try:
+        if len(args) > 1:
+            emit({"text": glossary.version(args[0], args[1])})
+        else:
+            emit({"items": glossary.history(args[0])})
+    except (OSError, ValueError) as e:
+        emit({"error": "err_io", "params": {"detail": str(e)}})
+
+
+def cmd_glossary_adopt(args):
+    """glossary-adopt <thư mục tập> — lấy sổ tay riêng của tập làm sổ tay bộ, chép cho mọi tập."""
+    import glossary
+    try:
+        emit(glossary.adopt(args[0]))
+    except OSError as e:
+        emit({"error": "err_io", "params": {"detail": str(e)}})
+
+
+def cmd_series_sync(args):
+    """series-sync <thư mục bộ> [force] — chép sổ tay bộ cho mọi tập (force: đè cả sổ tay riêng dài hơn)."""
+    import glossary
+    try:
+        emit(glossary.sync_series(args[0], force=len(args) > 1 and args[1] == "force"))
+    except OSError as e:
+        emit({"error": "err_io", "params": {"detail": str(e)}})
+
+
 def cmd_skip(args):
     """skip <thư mục> [tên file chương …] — đặt danh sách chương bỏ qua (không có tên nào = bỏ hết)."""
     import translate
@@ -401,7 +447,9 @@ def cmd_killword(args):
 
 
 COMMANDS = {"run": cmd_run, "info": cmd_info, "status": cmd_status, "images": cmd_images, "env": cmd_env,
-            "strings": cmd_strings, "cleanup": cmd_cleanup, "skip": cmd_skip, "thumbs": cmd_thumbs, "library": cmd_library, "series-create": cmd_series_create, "editor-load": cmd_editor_load, "editor-save": cmd_editor_save, "retranslate": cmd_retranslate, "terms": cmd_terms, "term-add": cmd_term_add, "term-ignore": cmd_term_ignore, "wordpids": cmd_wordpids, "killword": cmd_killword}
+            "strings": cmd_strings, "cleanup": cmd_cleanup, "skip": cmd_skip, "thumbs": cmd_thumbs, "library": cmd_library, "series-create": cmd_series_create, "editor-load": cmd_editor_load, "editor-save": cmd_editor_save, "retranslate": cmd_retranslate, "terms": cmd_terms, "term-add": cmd_term_add, "term-ignore": cmd_term_ignore,
+            "glossary-info": cmd_glossary_info, "glossary-save": cmd_glossary_save, "glossary-history": cmd_glossary_history,
+            "glossary-adopt": cmd_glossary_adopt, "series-sync": cmd_series_sync, "wordpids": cmd_wordpids, "killword": cmd_killword}
 
 
 def main():

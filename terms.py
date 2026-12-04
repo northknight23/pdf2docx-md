@@ -312,10 +312,8 @@ def add_term(folder, en, vi):
             while insert_at > sec + 1 and not lines[insert_at - 1].strip():
                 insert_at -= 1
             lines[insert_at:insert_at] = ["", "| Tiếng Anh | Tiếng Việt |", "|---|---|", row]
-    tmp = path + ".tmp"
-    with open(tmp, "w", encoding="utf-8") as f:
-        f.write("\n".join(lines))
-    os.replace(tmp, path)
+    import glossary
+    glossary.save(path, "\n".join(lines))
     series.sync_volume_glossary(folder)
     return path
 

@@ -119,8 +119,9 @@ KEPT = "kept"  # sync_volume_glossary: không chép đè vì sổ tay bộ ngắ
 SHRINK_LIMIT = 0.5
 
 
-def sync_volume_glossary(folder):
+def sync_volume_glossary(folder, force=False):
     """Tập trong bộ truyện: chép sổ tay bộ đè lên _so-tay-dich.md của tập. Trả về True nếu có chép.
+    force: bỏ qua lớp chặn bên dưới (người dùng chủ động bấm "Áp sổ tay bộ cho mọi tập").
 
     Lớp chặn: nếu sổ tay của tập là sổ tay riêng (không phải bản sao do tool chép) và sổ tay bộ ngắn hơn một nửa
     → KHÔNG chép đè, trả về KEPT để báo người dùng (vd. bộ vừa tạo bằng sổ tay mẫu trống trong khi các tập đã có
@@ -137,8 +138,11 @@ def sync_volume_glossary(folder):
         if _strip_copy_header(current) == master:
             return False
         own = not current.startswith("<!-- Bản sao sổ tay của bộ truyện")
-        if own and len(master.strip()) < SHRINK_LIMIT * len(current.strip()):
+        if own and not force and len(master.strip()) < SHRINK_LIMIT * len(current.strip()):
             return KEPT
+        if own:
+            import glossary
+            glossary.snapshot(dest)  # sổ tay riêng: luôn cất vào lịch sử trước khi chép đè
         backup = os.path.join(folder, BACKUP_NAME)
         if not current.startswith("<!-- Bản sao sổ tay của bộ truyện") and not os.path.exists(backup):
             shutil.copyfile(dest, backup)  # sổ tay riêng người dùng từng sửa cho tập này: giữ lại một bản
@@ -153,15 +157,22 @@ def sync_volume_glossary(folder):
 def summary(series_dir):
     """Thông tin bộ truyện + tiến độ từng tập (nhẹ: không đọc ảnh)."""
     import autotranslate
+    import glossary
     data = info(series_dir)
+    gl = glossary_path(series_dir)
+    master = None
+    if os.path.isfile(gl):
+        with open(gl, encoding="utf-8-sig") as f:
+            master = f.read()
     vols = []
     for v in volumes(series_dir):
         try:
             m, _todo, missing, total = autotranslate.plan(v)
             vols.append({"folder": os.path.normpath(v), "source": m.get("source", ""), "total": total, "done": total - missing,
                          "chapters": len(m.get("chapters", [])),
-                         "has_output": any(f.endswith(" - tieng Viet.docx") for f in os.listdir(v))})
+                         "has_output": any(f.endswith(" - tieng Viet.docx") for f in os.listdir(v)),
+                         "glossary_state": glossary.volume_state(v, master) if master is not None else ""})
         except (OSError, ValueError, KeyError) as e:
             vols.append({"folder": v, "source": "", "total": 0, "done": 0, "chapters": 0, "error": str(e)})
-    return {"dir": os.path.abspath(series_dir), "name": data["name"], "glossary": os.path.normpath(glossary_path(series_dir)),
-            "volumes": vols, "done": sum(v["done"] for v in vols), "total": sum(v["total"] for v in vols)}
+    return {"dir": os.path.abspath(series_dir), "name": data["name"], "glossary": os.path.normpath(gl),
+            "glossary_lines": len(master.splitlines()) if master is not None else 0, "volumes": vols, "done": sum(v["done"] for v in vols), "total": sum(v["total"] for v in vols)}

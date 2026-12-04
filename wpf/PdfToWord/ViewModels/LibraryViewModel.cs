@@ -7,10 +7,16 @@ using PdfToWord.Services;
 
 namespace PdfToWord.ViewModels;
 
-public record VolumeRow(string Folder, string Name, int Done, int Total, bool HasOutput)
+public record VolumeRow(string Folder, string Name, int Done, int Total, bool HasOutput, string GlossaryState = "")
 {
     public double Percent => Total == 0 ? 0 : 100.0 * Done / Total;
     public string ProgressText => Loc.T("w_lib_vol_progress", ("done", Done), ("total", Total));
+
+    /// <summary>Trạng thái bản sao sổ tay trong tập: synced / outdated / own_richer ("" = không rõ).</summary>
+    public bool HasGlossaryState => GlossaryState.Length > 0;
+    public bool GlossaryWarn => GlossaryState == "own_richer";
+    public string GlossaryText => GlossaryState.Length == 0 ? "" : Loc.T("w_lib_gl_" + GlossaryState);
+    public string GlossaryTip => GlossaryState.Length == 0 ? "" : Loc.T("w_lib_gl_tip_" + GlossaryState);
 }
 
 public record SeriesCard(string Dir, string Name, string Glossary, string Summary, double Percent, bool IsCurrent,
@@ -84,11 +90,13 @@ public partial class LibraryViewModel(MainViewModel main) : ObservableObject, IP
                 v["source"]?.GetValue<string>() is { Length: > 0 } src ? Path.GetFileNameWithoutExtension(src)
                     : Path.GetFileName(v["folder"]!.GetValue<string>()),
                 v["done"]!.GetValue<int>(), v["total"]!.GetValue<int>(),
-                v["has_output"]?.GetValue<bool>() == true)).ToList();
+                v["has_output"]?.GetValue<bool>() == true,
+                v["glossary_state"]?.GetValue<string>() ?? "")).ToList();
             int done = s["done"]!.GetValue<int>(), total = s["total"]!.GetValue<int>();
             Series.Add(new SeriesCard(
                 dir, s["name"]!.GetValue<string>(), s["glossary"]!.GetValue<string>(),
-                Loc.T("w_lib_summary", ("vols", vols.Count), ("done", done), ("total", total)),
+                Loc.T("w_lib_summary", ("vols", vols.Count), ("done", done), ("total", total))
+                    + " · " + Loc.T("w_lib_gl_lines", ("n", s["glossary_lines"]?.GetValue<int>() ?? 0)),
                 total == 0 ? 0 : 100.0 * done / total,
                 string.Equals(dir, Main.CurrentSeries, StringComparison.OrdinalIgnoreCase), false, vols));
         }
@@ -132,6 +140,16 @@ public partial class LibraryViewModel(MainViewModel main) : ObservableObject, IP
         Main.CurrentSeries = card.Dir;
         Main.Glossary.ShowSeries();
         Main.GoTo(Main.Glossary);
+    }
+
+    /// <summary>Chép sổ tay bộ cho mọi tập của bộ (tập có sổ tay riêng dài hơn → hỏi trước).</summary>
+    [RelayCommand]
+    async Task SyncGlossaryAsync(SeriesCard? card)
+    {
+        if (card == null || card.Missing) return;
+        if (await GlossaryViewModel.SyncSeriesAsync(card.Dir) is int n) Dialogs.Info(Loc.T("w_gl_sync_done", ("n", n)));
+        await RefreshAsync();
+        _ = Main.Glossary.RefreshStatusAsync();
     }
 
     [RelayCommand]

@@ -48,6 +48,9 @@
                                             <Button Content="{s:T w_lib_glossary}" Margin="0,0,8,0"
                                                     Command="{Binding DataContext.OpenGlossaryCommand, ElementName=SeriesList}" CommandParameter="{Binding}"
                                                     Visibility="{Binding Missing, Converter={StaticResource Vis}, ConverterParameter=not}" />
+                                            <Button Content="{s:T w_lib_sync}" ToolTip="{s:T w_lib_sync_tip}" Margin="0,0,8,0"
+                                                    Command="{Binding DataContext.SyncGlossaryCommand, ElementName=SeriesList}" CommandParameter="{Binding}"
+                                                    Visibility="{Binding HasVolumes, Converter={StaticResource Vis}}" />
                                             <Button ToolTip="{s:T w_open_dir}" Margin="0,0,8,0"
                                                     Command="{Binding DataContext.OpenFolderCommand, ElementName=SeriesList}" CommandParameter="{Binding}">
                                                 <TextBlock Style="{StaticResource Icon}" Text="&#xE838;" FontSize="14" />
@@ -82,6 +85,21 @@
                                                         <Button DockPanel.Dock="Right" Content="{s:T w_lib_open_vol}" Margin="12,0,0,0"
                                                                 Command="{Binding DataContext.OpenVolumeCommand, ElementName=SeriesList}"
                                                                 CommandParameter="{Binding}" />
+                                                        <TextBlock DockPanel.Dock="Right" Text="{Binding GlossaryText}" ToolTip="{Binding GlossaryTip}"
+                                                                   Width="170" Margin="12,0,0,0" VerticalAlignment="Center" TextAlignment="Right"
+                                                                   TextTrimming="CharacterEllipsis"
+                                                                   Visibility="{Binding HasGlossaryState, Converter={StaticResource Vis}}">
+                                                            <TextBlock.Style>
+                                                                <Style TargetType="TextBlock">
+                                                                    <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+                                                                    <Style.Triggers>
+                                                                        <DataTrigger Binding="{Binding GlossaryWarn}" Value="True">
+                                                                            <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCautionBrush}" />
+                                                                        </DataTrigger>
+                                                                    </Style.Triggers>
+                                                                </Style>
+                                                            </TextBlock.Style>
+                                                        </TextBlock>
                                                         <TextBlock DockPanel.Dock="Right" Text="{Binding ProgressText}" Width="150"
                                                                    VerticalAlignment="Center" TextAlignment="Right" />
                                                         <ProgressBar DockPanel.Dock="Right" Width="90" Height="4" Maximum="100"

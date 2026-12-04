@@ -39,6 +39,7 @@ static class DevSelfTest
             LanguageComboTest(vm);
             ExportPlanTest(vm, dir);
             await GlossarySwitchTest(vm, dir);
+            await GlossaryStatusTest(vm, dir);
             await DoubleLoadTest(vm, pdf);
             await PythonCommandTest(vm);
             await FindSourcePdfTest(vm, pdf);
@@ -300,6 +301,56 @@ static class DevSelfTest
         File.WriteAllText(file, original);        // trả lại như cũ
         Dialogs.SinkSaveAnswer = true;
         vm.ExportFolder = savedFolder;
+    }
+
+    /// <summary>Trang Sổ tay: banner trạng thái, "Dùng sổ tay của tập này cho cả bộ", lưu kèm lịch sử + chép cho các tập.
+    /// Làm trên một bộ truyện tạm (tạo rồi xoá), không đụng dữ liệu thật.</summary>
+    static async Task GlossaryStatusTest(MainViewModel vm, string dir)
+    {
+        Say("--- glossary status test");
+        var root = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(dir))!, "gl-status-test");
+        if (Directory.Exists(root)) Directory.Delete(root, true);
+        var volA = Path.Combine(root, "vol a");
+        var volB = Path.Combine(root, "vol b");
+        foreach (var v in new[] { volA, volB })
+        {
+            Directory.CreateDirectory(Path.Combine(v, "_du-lieu"));
+            File.WriteAllText(Path.Combine(v, "_du-lieu", "book.json"), "{\"source\": \"x.pdf\", \"chapters\": []}");
+        }
+        var own = "# Sổ tay riêng\n\n## Thuật ngữ\n\n| EN | VI |\n|---|---|\n"
+                  + string.Concat(Enumerable.Range(0, 400).Select(i => $"| Term{i} | Từ{i} |\n"));
+        File.WriteAllText(Path.Combine(volA, "_so-tay-dich.md"), own);
+        await Backend.CallAsync("series-create", root, "Bộ thử sổ tay");
+        var savedFolder = vm.ExportFolder;
+        var savedSeries = vm.CurrentSeries;
+        try
+        {
+            vm.ExportFolder = volA;
+            var g = vm.Glossary;
+            vm.GoTo(g);
+            await g.RefreshStatusAsync();
+            Check(g.CanAdopt && g.StatusWarn && g.StatusText.Contains("Bộ thử sổ tay"), "own-richer volume → warning + adopt button: " + g.StatusText);
+            Check(g.EditingLabel.Contains("Bộ thử sổ tay"), "editing the series glossary by default: " + g.EditingLabel);
+
+            await g.AdoptCommand.ExecuteAsync(null);
+            var gl = Path.Combine(root, SeriesInfo.GlossaryFile);
+            Check(File.ReadAllText(gl).Contains("Term399") && g.Text.Contains("Term399"), "adopt: series glossary = volume glossary, editor reloaded");
+            Check(!g.CanAdopt && !g.StatusWarn, "after adopt: no warning (" + g.StatusDetail + ")");
+            Check(File.ReadAllText(Path.Combine(volB, "_so-tay-dich.md")).Contains("Term399"), "adopt copied to the other volume");
+            var hist = Path.Combine(root, "_so-tay-lich-su", "_so-tay-bo-truyen");
+            Check(Directory.Exists(hist) && Directory.GetFiles(hist).Length == 1, "old series glossary kept in history");
+
+            g.Text = g.Text + "| Mới | Từ mới |\n";
+            g.SaveCommand.Execute(null);
+            Check(!g.IsDirty && File.ReadAllText(Path.Combine(volB, "_so-tay-dich.md")).Contains("Từ mới"), "save syncs volumes: " + g.Message);
+            Check(Directory.GetFiles(hist).Length == 2, "save adds a history entry");
+        }
+        finally
+        {
+            vm.ExportFolder = savedFolder;
+            vm.CurrentSeries = savedSeries;
+            Directory.Delete(root, true);
+        }
     }
 
     /// <summary>Xuất nhầm bộ: PDF nằm trong bộ A trong khi đang dùng bộ B → vẫn xuất vào A (không kéo sang B);
