@@ -44,6 +44,11 @@ static class DevSelfTest
             Say("EXCEPTION " + e);
         }
         File.WriteAllText(Path.Combine(dir, "selftest.log"), Log.ToString());
+        if (Environment.GetEnvironmentVariable("PDF2WORD_SELFTEST_CLOSE") is { Length: > 0 })
+        {
+            await CloseWhileBusyTest(vm, dir);
+            return; // app tự thoát sau khi dọn dẹp
+        }
         Application.Current.Shutdown();
     }
 
@@ -143,6 +148,31 @@ static class DevSelfTest
             Say($"{exe}: status = {vm.StatusText}");
         }
         Backend.PythonCommand = saved;
+    }
+
+    /// <summary>Đóng cửa sổ khi đang chạy job: cửa sổ phải ẩn ngay, app tự thoát sau khi dọn dẹp.</summary>
+    static async Task CloseWhileBusyTest(MainViewModel vm, string dir)
+    {
+        var log = Path.Combine(dir, "selftest.log");
+        void Append(string s) => File.AppendAllText(log, $"{DateTime.Now:HH:mm:ss.fff} {s}" + Environment.NewLine);
+        Append("--- close while busy test");
+        vm.Convert.Engine = "reflow";
+        vm.Convert.Fmt = "doc";
+        vm.Convert.RangeCustom = true;
+        vm.Convert.From = 1;
+        vm.Convert.To = 40;
+        vm.Convert.OutDir = dir;
+        vm.Convert.OutName = $"close-{DateTime.Now:HHmmssfff}.doc";
+        var started = new TaskCompletionSource();
+        vm.JobMessage += m => { if (m["type"]?.ToString() == "word_pid") started.TrySetResult(); };
+        _ = vm.Convert.ConvertCommand.ExecuteAsync(null);
+        await Task.WhenAny(started.Task, Task.Delay(60000));
+        var w = Application.Current.MainWindow;
+        var sw = Stopwatch.StartNew();
+        w.Close();
+        await Task.Delay(100);
+        Append((w.IsVisible ? "FAIL" : "PASS") + $" window hidden {sw.ElapsedMilliseconds} ms after Close (busy={vm.IsBusy})");
+        Application.Current.Exit += (_, _) => Append($"app exited {sw.ElapsedMilliseconds} ms after Close; WINWORD now {AutomationWordCount()}");
     }
 
     /// <summary>Xuất nhầm bộ: PDF nằm trong bộ A trong khi đang dùng bộ B → vẫn xuất vào A (không kéo sang B);

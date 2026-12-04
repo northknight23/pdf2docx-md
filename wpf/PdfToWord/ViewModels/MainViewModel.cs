@@ -435,14 +435,17 @@ public partial class MainViewModel : ObservableObject
     }
 
     /// <summary>Đóng cửa sổ khi đang chạy: hỏi, huỷ job rồi mới thoát.</summary>
-    public async Task<bool> TryCloseAsync()
+    /// <summary>Hỏi mọi điều cần hỏi trước khi đóng (thay đổi chưa lưu, việc đang chạy). false = ở lại.</summary>
+    public bool ConfirmClose()
     {
-        if (IsBusy)
-        {
-            if (!Dialogs.Confirm(Loc.T("ask_quit_running"), warning: true)) return false;
-            await CancelAsync();
-        }
-        return Glossary.CanLeave() && Editor.CanLeave();
+        if (!Glossary.CanLeave() || !Editor.CanLeave()) return false;
+        return !IsBusy || Dialogs.Confirm(Loc.T("ask_quit_running"), warning: true);
+    }
+
+    /// <summary>Dừng việc đang chạy và dọn dẹp (kill Word, xoá file tạm) — gọi sau khi cửa sổ đã ẩn.</summary>
+    public async Task ShutdownAsync()
+    {
+        if (IsBusy) await CancelAsync();
     }
 }
 

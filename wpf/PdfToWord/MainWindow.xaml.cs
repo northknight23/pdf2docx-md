@@ -44,10 +44,12 @@ public partial class MainWindow : Window
             return;
         }
         e.Cancel = true;
-        if (await Vm.TryCloseAsync())
-        {
-            _closeConfirmed = true;
-            Close();
-        }
+        if (!Vm.ConfirmClose()) return;
+        // Ẩn cửa sổ ngay: phần dọn dẹp sau Huỷ (dừng Python, tắt Word chạy ngầm, xoá file tạm, kiểm tra lại Word
+        // sau vài giây) chạy tiếp ở nền rồi app mới thoát hẳn — không còn cửa sổ "treo" vài giây.
+        Hide();
+        await Vm.ShutdownAsync();
+        _closeConfirmed = true;
+        Close();
     }
 }
