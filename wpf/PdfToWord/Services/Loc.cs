@@ -33,6 +33,40 @@ public partial class Loc : INotifyPropertyChanged
         Changed();
     }
 
+    static string CachePath => System.IO.Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PdfToWord", "strings.json");
+
+    /// <summary>Lưu chuỗi giao diện vừa nạp từ Python, dùng khi lần sau Python không chạy được.</summary>
+    public static void SaveCache(JsonObject data)
+    {
+        try
+        {
+            System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(CachePath)!);
+            System.IO.File.WriteAllText(CachePath, data.ToJsonString());
+        }
+        catch (Exception) { /* không lưu được thì thôi */ }
+    }
+
+    /// <summary>Chuỗi dự phòng: bản lưu của lần mở trước, nếu không có thì bản kèm trong exe.</summary>
+    public void LoadFallback()
+    {
+        try
+        {
+            if (System.IO.File.Exists(CachePath) && JsonNode.Parse(System.IO.File.ReadAllText(CachePath)) is JsonObject cached)
+            {
+                Load(cached);
+                return;
+            }
+        }
+        catch (Exception) { /* bản lưu hỏng → dùng bản kèm trong exe */ }
+        try
+        {
+            using var s = typeof(Loc).Assembly.GetManifestResourceStream("strings.json");
+            if (s != null && JsonNode.Parse(s) is JsonObject embedded) Load(embedded);
+        }
+        catch (Exception) { /* không có chuỗi nào → hiện tên khoá */ }
+    }
+
     public void SetLang(string lang)
     {
         if (!_all.ContainsKey(lang)) return;

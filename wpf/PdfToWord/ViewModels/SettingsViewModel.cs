@@ -96,7 +96,9 @@ public partial class SettingsViewModel : ObservableObject, IPage
         try
         {
             var lang = Loc.Instance.Lang;
-            Loc.Instance.Load(await Backend.CallAsync("strings"));
+            var strings = await Backend.CallAsync("strings");
+            Loc.Instance.Load(strings);
+            Loc.SaveCache(strings);
             Loc.Instance.SetLang(lang);
         }
         catch (BackendException)

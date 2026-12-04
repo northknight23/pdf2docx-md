@@ -12,4 +12,9 @@
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- Chuỗi giao diện dự phòng (bản chụp i18n.py, build-exe.cmd tạo lại) khi Python không chạy được lúc mở app -->
+    <EmbeddedResource Include="Resources\strings.json" LogicalName="strings.json" />
+  </ItemGroup>
+
 </Project>

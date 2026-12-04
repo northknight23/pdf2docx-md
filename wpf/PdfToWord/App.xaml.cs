@@ -29,13 +29,17 @@ public partial class App : Application
         string? backendError = null;
         try
         {
-            Loc.Instance.Load(await Backend.CallAsync("strings"));
-            Loc.Instance.SetLang(AppSettings.Get("lang", "vi"));
+            var strings = await Backend.CallAsync("strings");
+            Loc.Instance.Load(strings);
+            Loc.SaveCache(strings);
         }
         catch (BackendException ex)
         {
             backendError = ex.Params["detail"]?.ToString() ?? ex.Key;
+            // Python chưa chạy được → dùng chuỗi của lần mở trước (hoặc bản kèm trong exe) thay vì hiện tên khoá thô
+            Loc.Instance.LoadFallback();
         }
+        Loc.Instance.SetLang(AppSettings.Get("lang", "vi"));
 
         var vm = new MainViewModel();
         var window = new MainWindow { DataContext = vm };
@@ -44,6 +48,20 @@ public partial class App : Application
 
         if (backendError != null)
         {
+            if (Environment.GetEnvironmentVariable("PDF2WORD_SNAPSHOT") is { Length: > 0 } errSnap)
+            {
+                // Chỉ khi phát triển: chụp giao diện lúc Python lỗi (không bật hộp thoại chờ bấm)
+                System.IO.Directory.CreateDirectory(errSnap);
+                vm.SelectedFooter = vm.FooterItems[0];
+                await vm.Settings.CheckEnvAsync();
+                await Task.Delay(1500);
+                await Snap(window, errSnap, "backend_error_settings");
+                vm.GoTo(vm.Translate);
+                await Task.Delay(1000);
+                await Snap(window, errSnap, "backend_error_translate");
+                Current.Shutdown();
+                return;
+            }
             MessageBox.Show(window,
                 "Không chạy được phần xử lý Python / Couldn't run the Python backend.\n\n" + backendError,
                 "PDF → Word", MessageBoxButton.OK, MessageBoxImage.Error);
