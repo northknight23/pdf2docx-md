@@ -153,7 +153,79 @@ public partial class ImagesViewModel(MainViewModel main) : ObservableObject, IPa
         Notes = "";
         IsEmpty = Cards.Count == 0;
         Loading = false;
+        FindNearbyImages();
     }
+
+    // ------------------------------------------------------------------
+    // Thêm nhiều ảnh một lúc / ảnh nằm cạnh thư mục tập
+    // ------------------------------------------------------------------
+
+    /// <summary>Ảnh nằm ngay trong thư mục chứa tập (vd. ảnh tải về để cạnh thư mục "… - ban dich") mà chưa có trong
+    /// anh-thay-the/ — gợi ý thêm vào một lần.</summary>
+    public List<string> NearbyImages { get; private set; } = [];
+    [ObservableProperty] private string _nearbyText = "";
+    public bool HasNearby => NearbyImages.Count > 0;
+
+    void FindNearbyImages()
+    {
+        NearbyImages = [];
+        try
+        {
+            var parent = Path.GetDirectoryName(Main.ExportFolder);
+            if (parent != null && Directory.Exists(parent))
+            {
+                var have = Directory.Exists(_replaceDir)
+                    ? Directory.EnumerateFiles(_replaceDir).Select(Path.GetFileName).Select(n => n!).ToList()
+                    : [];
+                NearbyImages = Directory.EnumerateFiles(parent).Where(IsImageFile)
+                    .Where(p => !have.Any(h => h.EndsWith(Path.GetFileName(p), StringComparison.OrdinalIgnoreCase)))
+                    .OrderBy(p => p).ToList();
+            }
+        }
+        catch (Exception) { /* không đọc được thư mục cha thì thôi */ }
+        NearbyText = HasNearby
+            ? Loc.T("w_img_nearby", ("n", NearbyImages.Count), ("dir", Path.GetDirectoryName(Main.ExportFolder)))
+            : "";
+        OnPropertyChanged(nameof(HasNearby));
+    }
+
+    /// <summary>Chép các ảnh vào anh-thay-the/ (giữ tên; trùng tên thì thêm số). Ảnh gốc không bị di chuyển.
+    /// Sau đó trang tự gợi ý ảnh gốc giống nhất cho từng ảnh.</summary>
+    async Task AddFilesAsync(IEnumerable<string> files)
+    {
+        var list = files.Where(IsImageFile).ToList();
+        if (list.Count == 0 || !HasFolder) return;
+        try
+        {
+            Directory.CreateDirectory(_replaceDir);
+            foreach (var src in list)
+            {
+                var dest = Path.Combine(_replaceDir, Path.GetFileName(src));
+                for (var i = 2; File.Exists(dest); i++)
+                    dest = Path.Combine(_replaceDir, $"{Path.GetFileNameWithoutExtension(src)} ({i}){Path.GetExtension(src)}");
+                File.Copy(src, dest);
+            }
+        }
+        catch (Exception e)
+        {
+            Dialogs.Error("err_io", new JsonObject { ["detail"] = e.Message });
+        }
+        await RefreshAsync();
+    }
+
+    [RelayCommand]
+    async Task AddImagesAsync()
+    {
+        var init = AppSettings.Get("last_image_dir");
+        if (string.IsNullOrEmpty(init)) init = Path.GetDirectoryName(Main.ExportFolder) ?? "";
+        var files = Dialogs.PickImages(init);
+        if (files.Length == 0) return;
+        AppSettings.Set("last_image_dir", Path.GetDirectoryName(files[0]));
+        await AddFilesAsync(files);
+    }
+
+    [RelayCommand]
+    async Task AddNearbyAsync() => await AddFilesAsync(NearbyImages);
 
     public static bool IsImageFile(string path) =>
         ImageExts.Contains(Path.GetExtension(path).ToLowerInvariant());

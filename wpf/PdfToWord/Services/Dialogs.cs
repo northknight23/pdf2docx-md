@@ -71,6 +71,19 @@ public static class Dialogs
         return d.ShowDialog(Owner) == true ? d.FileName : null;
     }
 
+    /// <summary>Chọn nhiều ảnh một lúc; mảng rỗng nếu bấm Huỷ.</summary>
+    public static string[] PickImages(string initialDir)
+    {
+        var d = new OpenFileDialog
+        {
+            Title = Loc.T("w_dlg_pick_img"),
+            Filter = $"{Loc.T("ft_img")}|*.jpg;*.jpeg;*.png;*.jfif;*.gif;*.bmp;*.tif;*.tiff;*.webp|{Loc.T("ft_all")}|*.*",
+            InitialDirectory = Directory.Exists(initialDir) ? initialDir : "",
+            Multiselect = true,
+        };
+        return d.ShowDialog(Owner) == true ? d.FileNames : [];
+    }
+
     public static string? PickImage(string initialDir)
     {
         var d = new OpenFileDialog

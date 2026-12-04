@@ -329,6 +329,9 @@ STRINGS = {
         "w_step_import_old": "cần nhập lại",
         "w_step_done": "✓ Xong",
         "w_step_next": "→ Làm tiếp",
+        "w_img_add": "Thêm ảnh…",
+        "w_img_nearby": "Có {n} ảnh nằm cạnh thư mục dịch ({dir}) chưa có trong ảnh thay thế. Thêm vào để app gợi ý vị trí?",
+        "w_img_nearby_add": "Thêm các ảnh này",
         "w_err_timeout": "Phần xử lý Python không trả lời sau {sec} giây (lệnh {cmd}) nên đã bị dừng. Hãy thử lại; nếu vẫn lỗi, kiểm tra file đang mở có bị hỏng không.",
     },
     "en": {
@@ -645,6 +648,9 @@ STRINGS = {
         "w_step_import_old": "needs re-import",
         "w_step_done": "✓ Done",
         "w_step_next": "→ Next",
+        "w_img_add": "Add images…",
+        "w_img_nearby": "{n} image(s) next to the translation folder ({dir}) aren't in the replacements yet. Add them so the app can suggest where they go?",
+        "w_img_nearby_add": "Add these images",
         "w_err_timeout": "The Python backend did not answer within {sec} seconds (command {cmd}) and was stopped. Try again; if it keeps happening, check whether the file is damaged.",
     },
 }

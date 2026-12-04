@@ -11,6 +11,12 @@
         <DockPanel DockPanel.Dock="Top">
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top"
                         Visibility="{Binding HasFolder, Converter={StaticResource Vis}}">
+                <Button Style="{StaticResource Accent}" Command="{Binding AddImagesCommand}" Margin="0,0,8,0" Padding="14,6">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Style="{StaticResource Icon}" Text="&#xE710;" FontSize="14" Margin="0,0,8,0" />
+                        <TextBlock Text="{s:T w_img_add}" />
+                    </StackPanel>
+                </Button>
                 <Button ToolTip="{s:T w_refresh}" Command="{Binding RefreshCommand}">
                     <TextBlock Style="{StaticResource Icon}" Text="&#xE72C;" FontSize="14" />
                 </Button>
@@ -23,6 +29,15 @@
 
         <TextBlock DockPanel.Dock="Top" Style="{StaticResource Hint}" FontSize="13" Text="{s:T w_img_hint}" Margin="0,0,0,8"
                    Visibility="{Binding HasFolder, Converter={StaticResource Vis}}" />
+        <!-- Ảnh nằm cạnh thư mục tập, chưa có trong anh-thay-the -->
+        <Border DockPanel.Dock="Top" Style="{StaticResource Card}" Padding="12,8"
+                Visibility="{Binding HasNearby, Converter={StaticResource Vis}}">
+            <DockPanel>
+                <Button DockPanel.Dock="Right" Content="{s:T w_img_nearby_add}" Command="{Binding AddNearbyCommand}" Padding="12,4" />
+                <TextBlock Text="{Binding NearbyText}" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,12,0" />
+            </DockPanel>
+        </Border>
+
         <!-- Ảnh chưa gán: tên không cho biết số ảnh → gợi ý theo nội dung, kéo thả hoặc bấm Gán -->
         <Border DockPanel.Dock="Top" Style="{StaticResource Card}" Padding="12,10"
                 Visibility="{Binding HasUnassigned, Converter={StaticResource Vis}}">

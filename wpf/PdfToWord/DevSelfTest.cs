@@ -42,6 +42,7 @@ static class DevSelfTest
             await DoubleLoadTest(vm, pdf);
             await PythonCommandTest(vm);
             await FindSourcePdfTest(vm, pdf);
+            await NearbyImagesTest(vm, dir);
         }
         catch (Exception e)
         {
@@ -179,6 +180,26 @@ static class DevSelfTest
         await Task.Delay(100);
         Append((w.IsVisible ? "FAIL" : "PASS") + $" window hidden {sw.ElapsedMilliseconds} ms after Close (busy={vm.IsBusy})");
         Application.Current.Exit += (_, _) => Append($"app exited {sw.ElapsedMilliseconds} ms after Close; WINWORD now {AutomationWordCount()}");
+    }
+
+    /// <summary>Ảnh nằm cạnh thư mục tập → trang Ảnh phát hiện; "Thêm các ảnh này" chép vào anh-thay-the và gợi ý số ảnh.</summary>
+    static async Task NearbyImagesTest(MainViewModel vm, string dir)
+    {
+        Say("--- nearby images test");
+        var vol = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(dir))!, "v3test", "xa tuc vol 3",
+                               "Mushoku Tensei Redundant Reincarnation Vol. 3 - ban dich");
+        if (!Directory.Exists(vol)) { Say("SKIP v3test missing"); return; }
+        var saved = vm.ExportFolder;
+        vm.ExportFolder = vol;
+        await vm.Images.RefreshCommand.ExecuteAsync(null);
+        Check(vm.Images.NearbyImages.Count == 7, $"7 nearby images detected ({vm.Images.NearbyImages.Count})");
+        await vm.Images.AddNearbyCommand.ExecuteAsync(null);
+        var withSuggestion = vm.Images.Unassigned.Count(u => u.HasSuggestion);
+        Check(vm.Images.Unassigned.Count == 7 && !vm.Images.HasNearby,
+              $"copied into anh-thay-the: {vm.Images.Unassigned.Count} unassigned, {withSuggestion} with suggestion, nearby left {vm.Images.NearbyImages.Count}");
+        Say("suggestions: " + string.Join(", ", vm.Images.Unassigned.Select(u => $"{u.Name}→{u.SuggestNo}({u.Score:0.00})")));
+        Check(File.Exists(Path.Combine(Path.GetDirectoryName(vol)!, "GttxWrAXUAAe1k6.jpg")), "original images stay in place");
+        vm.ExportFolder = saved;
     }
 
     /// <summary>Mở một tập trên trang Dịch → tool tự tìm và nạp PDF gốc của tập (tên lệch một dấu "_" vẫn khớp).</summary>
