@@ -86,7 +86,9 @@ static class DevSelfTest
         var busyDropEarly = false;
         while (!run.IsCompleted || !cancel.IsCompleted)
         {
-            if (!vm.IsBusy && !(run.IsCompleted && cancel.IsCompleted)) busyDropEarly = true;
+            // IsBusy chỉ được hạ khi job (gồm cả phần dọn dẹp sau Huỷ) đã xong. Không so với `cancel`: hai lệnh
+            // chờ cùng một việc dọn dẹp nên `cancel` có thể được báo xong muộn hơn một nhịp — không phải lỗi.
+            if (!vm.IsBusy && !run.IsCompleted) busyDropEarly = true;
             await Task.Delay(20);
         }
         await Task.WhenAll(run, cancel);
