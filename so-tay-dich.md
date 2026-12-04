@@ -200,7 +200,7 @@ Gặp một thuật ngữ/danh hiệu/tên riêng **không có trong bảng dư�
 | Stepped Leader (nhóm của Soldat) · clan Thunderbolt | Tiên Đạo Lôi · clan Lôi Đình |
 | Ruquag Mercenary Band | Đoàn Lính Đánh Thuê Ruquag |
 | Superd Village | Làng Superd |
-| Jenius | Jenius (không viết "Jenus") |
+| Jenius | Jenius |
 
 Tên riêng giữ cách viết Latin như bản tiếng Anh (Rudeus, Roxy, Eris, Orsted, Zanoba…).
 
