@@ -53,6 +53,7 @@ public partial class TermsViewModel(MainViewModel main) : ObservableObject, IPag
         {
             _all = [];
             Mismatches.Clear();
+            Loading = false; // lần làm mới trước (đã bị huỷ) có thể đã bật cờ này
             Render();
             return;
         }

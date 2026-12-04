@@ -43,6 +43,7 @@ public partial class LibraryViewModel(MainViewModel main) : ObservableObject, IP
         {
             Series.Clear();
             IsEmpty = true;
+            Loading = false; // lần làm mới trước (đã bị huỷ) có thể đã bật cờ này
             return;
         }
         Loading = true;

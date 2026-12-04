@@ -105,6 +105,7 @@ public partial class TranslateViewModel : ObservableObject, IPage
         if (!HasFolder)
         {
             _status = null;
+            Loading = false; // lần làm mới trước (đã bị huỷ) có thể đã bật cờ này
             Render();
             return;
         }

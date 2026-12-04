@@ -285,7 +285,7 @@ static class DevSelfTest
             return;
         }
         Task Call(object target) =>
-            (Task)target.GetType().GetMethod("RefreshAsync", BindingFlags.Instance | BindingFlags.NonPublic)!
+            (Task)target.GetType().GetMethod("RefreshAsync", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public)!
                 .Invoke(target, null)!;
 
         var tasks = Enumerable.Range(0, 5).Select(_ => Call(vm.Images)).ToList();
@@ -301,5 +301,15 @@ static class DevSelfTest
         var chapters = s["chapters"]!.AsArray().Count;
         Check(vm.Translate.Chapters.Count == chapters, $"chapter rows correct ({vm.Translate.Chapters.Count}, expected {chapters})");
         Check(!vm.Translate.Loading && !vm.Images.Loading, "loading indicators cleared");
+
+        // Đang làm mới thì thư mục biến mất (đổi sang thư mục không tồn tại) → cờ "đang tải" không được kẹt
+        var saved = vm.ExportFolder;
+        var pending = new[] { Call(vm.Translate), Call(vm.Terms), Call(vm.Images) };
+        vm.ExportFolder = Path.Combine(Path.GetTempPath(), "khong-ton-tai-" + Guid.NewGuid().ToString("N"));
+        var after = new[] { Call(vm.Translate), Call(vm.Terms), Call(vm.Images) };
+        await Task.WhenAll(pending.Concat(after));
+        Check(!vm.Translate.Loading && !vm.Terms.Loading && !vm.Images.Loading,
+              "loading cleared when folder disappears mid-refresh");
+        vm.ExportFolder = saved;
     }
 }
