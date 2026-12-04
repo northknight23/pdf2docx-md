@@ -20,10 +20,12 @@ from collections import Counter, defaultdict
 
 import pymupdf
 from docx import Document
+from docx.enum.section import WD_ORIENT, WD_SECTION
 from docx.enum.style import WD_STYLE_TYPE
 from docx.enum.text import WD_ALIGN_PARAGRAPH, WD_COLOR_INDEX
 from docx.image.image import Image as DocxImage
-from docx.oxml.ns import qn
+from docx.oxml import parse_xml
+from docx.oxml.ns import nsdecls, qn
 from docx.shared import Cm, Pt, RGBColor
 
 import fonts
@@ -33,6 +35,10 @@ PAGE_W, PAGE_H, MARGIN = Cm(21), Cm(29.7), Cm(2.5)  # A4
 TEXT_W_PT = (PAGE_W - 2 * MARGIN) / 12700           # EMU → pt
 TEXT_H_PT = (PAGE_H - 2 * MARGIN) / 12700
 BODY_INDENT = Cm(0.75)
+# Ảnh lớn (tranh màu, bìa, tranh minh hoạ cả trang) → một trang riêng, khổ trang = đúng tỉ lệ ảnh, cạnh dài
+# bằng cạnh dài A4; ảnh đặt "In Front of Text" phủ kín trang. Ảnh nhỏ (icon, hoạ tiết) vẫn nằm trong dòng chữ.
+FULL_PAGE_LONG = Cm(29.7)
+FULL_PAGE_MIN_W, FULL_PAGE_MIN_H = 300, 400   # pt — kích thước hiển thị trong PDF (trang LN ~451×643)
 # Dấu kết câu/đoạn: đoạn kết thúc bằng các dấu này coi như đã trọn vẹn (dùng cho sách không thụt đầu dòng)
 END_PUNCT = '.!?…:;"”’\')]»›—–*~。！？」』）'
 # Ligature (ﬁ, ﬂ) tách thành chữ thường để dễ tìm kiếm/dịch; không lấy ảnh ở lượt đọc chữ
@@ -499,6 +505,8 @@ class _DocxWriter:
     def __init__(self, book):
         self.book = book
         self.doc = Document()
+        self._mode = "text"       # section hiện tại: "text" (trang chữ A4) hoặc "image" (trang ảnh)
+        self._has_content = False
         self._setup()
 
     @staticmethod
@@ -560,7 +568,63 @@ class _DocxWriter:
             if highlight:
                 run.font.highlight_color = WD_COLOR_INDEX.YELLOW
 
+    # ------------------------------------------------------------------
+    # Section: trang chữ A4 có lề ↔ trang ảnh không lề, khổ theo ảnh
+    # ------------------------------------------------------------------
+
+    def _new_section(self):
+        """Kết thúc section hiện tại ở đoạn cuối cùng (không chèn đoạn trống) và trả về section mới.
+        Chưa có nội dung nào → dùng luôn section đầu tiên."""
+        doc = self.doc
+        if self._has_content:
+            body = doc.element.body
+            last_p = body.findall(qn("w:p"))[-1]
+            if last_p.pPr is not None and last_p.pPr.sectPr is not None:
+                last_p = doc.add_paragraph()._p  # đoạn cuối đã kết thúc một section khác
+            last_p.set_sectPr(body.sectPr.clone())
+        sec = doc.sections[-1]
+        sec.start_type = WD_SECTION.NEW_PAGE
+        return sec
+
+    def _text_section(self):
+        if self._mode == "text":
+            return
+        sec = self._new_section()
+        sec.orientation = WD_ORIENT.PORTRAIT
+        sec.page_width, sec.page_height = PAGE_W, PAGE_H
+        sec.left_margin = sec.right_margin = sec.top_margin = sec.bottom_margin = MARGIN
+        sec.header_distance = sec.footer_distance = Cm(1.25)
+        self._mode = "text"
+
+    def _image_section(self, width, height):
+        sec = self._new_section()
+        sec.orientation = WD_ORIENT.LANDSCAPE if width > height else WD_ORIENT.PORTRAIT
+        sec.page_width, sec.page_height = width, height
+        sec.left_margin = sec.right_margin = sec.top_margin = sec.bottom_margin = 0
+        sec.header_distance = sec.footer_distance = sec.gutter = 0
+        self._mode = "image"
+
+    @staticmethod
+    def _float_in_front(run, cx, cy):
+        """Đổi ảnh inline vừa chèn thành ảnh nổi "In Front of Text", neo góc trên-trái của trang."""
+        inline = run._r.find(".//" + qn("wp:inline"))
+        anchor = parse_xml(
+            f'<wp:anchor {nsdecls("wp")} distT="0" distB="0" distL="0" distR="0" simplePos="0" '
+            f'relativeHeight="251658240" behindDoc="0" locked="0" layoutInCell="1" allowOverlap="1">'
+            f'<wp:simplePos x="0" y="0"/>'
+            f'<wp:positionH relativeFrom="page"><wp:posOffset>0</wp:posOffset></wp:positionH>'
+            f'<wp:positionV relativeFrom="page"><wp:posOffset>0</wp:posOffset></wp:positionV>'
+            f'<wp:extent cx="{int(cx)}" cy="{int(cy)}"/><wp:effectExtent l="0" t="0" r="0" b="0"/>'
+            f'<wp:wrapNone/></wp:anchor>')
+        for tag in ("wp:docPr", "wp:cNvGraphicFramePr", "a:graphic"):
+            el = inline.find(qn(tag))
+            if el is not None:
+                anchor.append(el)
+        inline.getparent().replace(inline, anchor)
+
     def paragraph(self, item, runs=None, style=None, highlight=False):
+        self._text_section()
+        self._has_content = True
         runs = item["runs"] if runs is None else runs
         if item["heading"] and style is None:
             p = self.doc.add_heading("", level=item["heading"])
@@ -580,17 +644,48 @@ class _DocxWriter:
 
     def image(self, item):
         w, h = item["w"], item["h"]
-        try:  # giữ chiều rộng như trong PDF, chiều cao theo tỉ lệ thật của ảnh (ảnh thay thế không bị méo)
+        ratio = None
+        try:  # tỉ lệ thật của ảnh (ảnh thay thế có thể khác tỉ lệ ảnh gốc)
             img = DocxImage.from_blob(item["data"])
-            h = w * img.px_height / img.px_width
+            ratio = img.px_height / img.px_width
         except Exception:
             pass
+        if ratio and (w >= FULL_PAGE_MIN_W or h >= FULL_PAGE_MIN_H):
+            self._full_page_image(item, ratio)
+            return
+        if ratio:
+            h = w * ratio  # giữ chiều rộng như trong PDF, chiều cao theo tỉ lệ thật (không méo)
+        self._text_section()
         scale = min(1.0, TEXT_W_PT / w, TEXT_H_PT * 0.96 / h)
         p = self.doc.add_paragraph()
         p.alignment = WD_ALIGN_PARAGRAPH.CENTER
         p.paragraph_format.first_line_indent = Cm(0)
         try:
             p.add_run().add_picture(io.BytesIO(item["data"]), width=Pt(w * scale), height=Pt(h * scale))
+            self._has_content = True
+        except Exception:
+            p._element.getparent().remove(p._element)
+
+    def _full_page_image(self, item, ratio):
+        """Một trang riêng cho ảnh: khổ trang = tỉ lệ ảnh (dọc → trang dọc, ngang → trang ngang), lề 0,
+        ảnh nổi trước chữ, phủ kín trang."""
+        if ratio >= 1:   # ảnh dọc (hoặc vuông)
+            ph = FULL_PAGE_LONG
+            pw = int(FULL_PAGE_LONG / ratio)
+        else:            # ảnh ngang
+            pw = FULL_PAGE_LONG
+            ph = int(FULL_PAGE_LONG * ratio)
+        self._image_section(pw, ph)
+        p = self.doc.add_paragraph()
+        pf = p.paragraph_format
+        pf.first_line_indent = Cm(0)
+        pf.space_before = pf.space_after = Pt(0)
+        pf.line_spacing = 1.0
+        try:
+            run = p.add_run()
+            run.add_picture(io.BytesIO(item["data"]), width=pw, height=ph)
+            self._float_in_front(run, pw, ph)
+            self._has_content = True
         except Exception:
             p._element.getparent().remove(p._element)
 

@@ -12,7 +12,7 @@ into Word.
   | Engine | Result | Best for |
   |---|---|---|
   | *pdf2docx* | Each PDF page becomes a fixed frame in Word; closest to the original layout | A Word file that looks exactly like the PDF |
-  | *Reflow (for translation)* | Continuous text: real paragraphs, sentences split across pages are rejoined, chapter titles become Word headings (usable in the Navigation Pane), images keep their original JPEG data | Translating, editing, or feeding text to AI; single-column books such as novels |
+  | *Reflow (for translation)* | Continuous text: real paragraphs, sentences split across pages are rejoined, chapter titles become Word headings (usable in the Navigation Pane), images keep their original JPEG data; large images (covers, color plates, full-page illustrations) get a page of their own sized to the image (portrait/landscape), filling the page | Translating, editing, or feeding text to AI; single-column books such as novels |
   | *Microsoft Word* | Uses Word's built-in PDF import (no progress report, always converts the whole file) | When the other two engines give odd results |
 - **Cleanup**: finds lines repeated at the top or bottom of many pages (page numbers, watermarks, running book titles)
   and removes them. Works with every engine.

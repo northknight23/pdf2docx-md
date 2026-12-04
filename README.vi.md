@@ -36,7 +36,7 @@ Sửa code giao diện xong thì build lại exe bằng cách nhấp đúp `buil
    | Engine | Kết quả | Hợp khi |
    |---|---|---|
    | *pdf2docx* | Mỗi trang PDF là một khung cố định trong Word, bố cục giống PDF nhất | Cần bản Word trông y như PDF |
-   | *Liền mạch (để dịch)* | Văn bản chảy liên tục: đoạn văn thật, câu bị cắt ngang trang được nối lại, tiêu đề chương thành Heading (dùng được Navigation Pane), ảnh giữ nguyên JPEG gốc | Dịch, biên tập, đưa vào AI — sách chữ một cột như light novel |
+   | *Liền mạch (để dịch)* | Văn bản chảy liên tục: đoạn văn thật, câu bị cắt ngang trang được nối lại, tiêu đề chương thành Heading (dùng được Navigation Pane), ảnh giữ nguyên JPEG gốc; ảnh lớn (bìa, tranh màu, tranh minh hoạ cả trang) mỗi tấm một trang riêng, khổ trang đúng tỉ lệ ảnh (dọc/ngang), ảnh phủ kín trang | Dịch, biên tập, đưa vào AI — sách chữ một cột như light novel |
    | *Microsoft Word* | Dùng tính năng mở PDF của Word, không báo được tiến độ, luôn chuyển cả file | Khi hai engine trên cho kết quả lạ |
 
 4. **Tuỳ chọn**
