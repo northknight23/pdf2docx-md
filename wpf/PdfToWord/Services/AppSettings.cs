@@ -8,7 +8,23 @@ namespace PdfToWord.Services;
 /// <summary>settings.json cạnh backend.py.</summary>
 public static class AppSettings
 {
-    static readonly string FilePath = Path.Combine(Backend.AppDir, "settings.json");
+    static readonly string FilePath = ResolvePath();
+
+    /// <summary>settings.json thật; nhưng khi chạy chế độ chụp ảnh / tự kiểm tra (chỉ dùng khi phát triển) thì dùng một
+    /// bản sao riêng để các bài thử không bao giờ ghi vào cài đặt của người dùng.
+    /// PDF2WORD_SETTINGS = đường dẫn file cài đặt cho bài thử (nếu muốn dựng sẵn).</summary>
+    static string ResolvePath()
+    {
+        var real = Path.Combine(Backend.AppDir, "settings.json");
+        if (Environment.GetEnvironmentVariable("PDF2WORD_SETTINGS") is { Length: > 0 } custom)
+            return custom;
+        var testing = Environment.GetEnvironmentVariable("PDF2WORD_SNAPSHOT") is { Length: > 0 }
+                      || Environment.GetEnvironmentVariable("PDF2WORD_SELFTEST") is { Length: > 0 };
+        if (!testing) return real;
+        var copy = Path.Combine(Path.GetTempPath(), $"pdf2word-test-settings-{Environment.ProcessId}.json");
+        try { if (File.Exists(real)) File.Copy(real, copy, overwrite: true); } catch (IOException) { }
+        return copy;
+    }
     static JsonObject _data = Load();
 
     static JsonObject Load()
