@@ -9,6 +9,22 @@ namespace PdfToWord.ViewModels;
 
 public enum ChapterState { None, Partial, Done, Skipped }
 
+public enum StepState { Todo, Current, Done }
+
+/// <summary>Một bước của quy trình trên trang Dịch: ① Xuất → ② Dịch → ③ Soát lại → ④ Ra file Word.</summary>
+public record StepItem(int Number, string Title, string Detail, StepState State, IRelayCommand? Command)
+{
+    public bool IsDone => State == StepState.Done;
+    public bool IsCurrent => State == StepState.Current;
+    public string Badge => IsDone ? "\uE73E" : Number.ToString();   // ✓ (Segoe Fluent Icons) hoặc số bước
+    public string StateText => State switch
+    {
+        StepState.Done => Loc.T("w_step_done"),
+        StepState.Current => Loc.T("w_step_next"),
+        _ => "",
+    };
+}
+
 public record ChapterRow(string Title, string File, int Done, int Total, ChapterState State, string StateText,
                          string CheckText, string CheckDetail, bool HasWarnings, bool Skipped)
 {
@@ -22,6 +38,7 @@ public partial class TranslateViewModel : ObservableObject, IPage
 
     public ObservableCollection<ChapterRow> Chapters { get; } = [];
     public ObservableCollection<string> GeneralWarnings { get; } = [];
+    public ObservableCollection<StepItem> Steps { get; } = [];
     public List<string> Models { get; } = ["opus", "sonnet"];
 
     [ObservableProperty] private string _model;
@@ -214,6 +231,7 @@ public partial class TranslateViewModel : ObservableObject, IPage
             DoneText = ChaptersText = WarnText = "—";
             OutputPath = null;
             PagesSkippedText = "";
+            RenderSteps(0, 0, 0);
             return;
         }
         int warnCount = 0, chDone = 0, chTotal = 0;
@@ -258,6 +276,54 @@ public partial class TranslateViewModel : ObservableObject, IPage
         var pages = _status["skip_pages"] is JsonArray a ? a.Select(x => x!.GetValue<int>()).ToList() : [];
         PagesSkippedText = pages.Count == 0 ? ""
             : Loc.T("w_tr_pages_skipped", ("n", pages.Count), ("pages", PagePickerViewModel.FormatRanges(pages)));
+        RenderSteps(_status["done"]!.GetValue<int>(), _status["total"]!.GetValue<int>(), warnCount);
+    }
+
+    /// <summary>Trạng thái 4 bước. Bước đầu tiên chưa xong = "làm tiếp" (tô màu nhấn).</summary>
+    void RenderSteps(int done, int total, int warnings)
+    {
+        var exported = HasFolder && _status != null;
+        var translated = exported && total > 0 && done >= total;
+        var reviewed = translated && warnings == 0;
+        var wordUpToDate = exported && OutputPath != null && File.Exists(OutputPath)
+                           && File.GetLastWriteTime(OutputPath) >= NewestTranslation();
+        bool[] ok = [exported, translated, reviewed, wordUpToDate];
+        var current = Array.IndexOf(ok, false);
+        StepState St(int i) => ok[i] ? StepState.Done : i == current ? StepState.Current : StepState.Todo;
+        Steps.Clear();
+        Steps.Add(new StepItem(1, Loc.T("w_step_export"), Loc.T("w_step_export_d"), St(0), ExportCommand));
+        Steps.Add(new StepItem(2, Loc.T("w_step_translate"),
+            exported ? Loc.T("w_step_translate_d", ("done", done), ("total", total)) : "", St(1), AutoCommand));
+        Steps.Add(new StepItem(3, Loc.T("w_step_review"),
+            translated ? (warnings == 0 ? Loc.T("w_ok") : Loc.T("w_n_warn", ("n", warnings))) : Loc.T("w_step_review_d"),
+            St(2), GoEditorCommand));
+        Steps.Add(new StepItem(4, Loc.T("w_step_import"),
+            wordUpToDate ? Loc.T("w_step_import_ok") : OutputPath != null ? Loc.T("w_step_import_old") : "",
+            St(3), ImportCommand));
+    }
+
+    /// <summary>Lần sửa bản dịch gần nhất (file trong da-dich/) — file Word cũ hơn thì cần nhập lại.</summary>
+    DateTime NewestTranslation()
+    {
+        try
+        {
+            var dir = Path.Combine(Folder, "da-dich");
+            return Directory.Exists(dir)
+                ? Directory.EnumerateFiles(dir).Select(File.GetLastWriteTime).DefaultIfEmpty(DateTime.MinValue).Max()
+                : DateTime.MinValue;
+        }
+        catch (Exception)
+        {
+            return DateTime.MinValue;
+        }
+    }
+
+    [RelayCommand]
+    void GoEditor()
+    {
+        var first = Chapters.FirstOrDefault(c => c.HasWarnings) ?? Chapters.FirstOrDefault(c => !c.Skipped);
+        if (first != null) Main.Editor.Open(first.File, first.HasWarnings);
+        Main.GoTo(Main.Editor);
     }
 
     void OnJobMessage(JsonObject msg)
