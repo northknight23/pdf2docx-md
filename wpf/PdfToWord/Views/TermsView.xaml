@@ -35,7 +35,7 @@
                 </DockPanel>
                 <TextBlock DockPanel.Dock="Top" Style="{StaticResource Hint}" Text="{s:T w_tm_none_new}"
                            Visibility="{Binding Candidates.Count, Converter={StaticResource Vis}, ConverterParameter=not}" />
-                <ListView ItemsSource="{Binding Candidates}">
+                <ListView ItemsSource="{Binding Candidates}" x:Name="CandidateList" SizeChanged="OnCandidatesSizeChanged">
                     <ListView.View>
                         <GridView>
                             <GridViewColumn Header="{s:T w_tm_col_term}" Width="170">
@@ -47,7 +47,7 @@
                             </GridViewColumn>
                             <GridViewColumn Header="{s:T w_tm_col_count}" Width="60" DisplayMemberBinding="{Binding Count}" />
                             <GridViewColumn Header="{s:T w_tm_col_in_tr}" Width="120" DisplayMemberBinding="{Binding InTranslation}" />
-                            <GridViewColumn Header="{s:T w_tm_col_example}" Width="230">
+                            <GridViewColumn Header="{s:T w_tm_col_example}" Width="230" x:Name="ExampleColumn">
                                 <GridViewColumn.CellTemplate>
                                     <DataTemplate DataType="{x:Type vm:TermCandidate}">
                                         <TextBlock Text="{Binding Example}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Example}"
@@ -81,7 +81,7 @@
                 <TextBlock DockPanel.Dock="Top" Text="{Binding MismatchHeader}" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,6" />
                 <TextBlock DockPanel.Dock="Top" Style="{StaticResource Hint}" Text="{s:T w_tm_none_mismatch}"
                            Visibility="{Binding Mismatches.Count, Converter={StaticResource Vis}, ConverterParameter=not}" />
-                <ListView ItemsSource="{Binding Mismatches}">
+                <ListView ItemsSource="{Binding Mismatches}" x:Name="MismatchList" SizeChanged="OnMismatchesSizeChanged">
                     <ListView.View>
                         <GridView>
                             <GridViewColumn Header="{s:T w_tm_col_term}" Width="170">
@@ -99,7 +99,7 @@
                                     </DataTemplate>
                                 </GridViewColumn.CellTemplate>
                             </GridViewColumn>
-                            <GridViewColumn Header="{s:T w_tm_col_chapters}" Width="180">
+                            <GridViewColumn Header="{s:T w_tm_col_chapters}" Width="180" x:Name="ChaptersColumn">
                                 <GridViewColumn.CellTemplate>
                                     <DataTemplate DataType="{x:Type vm:TermMismatch}">
                                         <TextBlock Text="{Binding ChaptersText}" TextTrimming="CharacterEllipsis" ToolTip="{Binding ChaptersText}" />

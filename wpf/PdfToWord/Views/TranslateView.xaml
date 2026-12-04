@@ -59,7 +59,7 @@
             </ItemsControl.ItemsPanel>
             <ItemsControl.ItemTemplate>
                 <DataTemplate DataType="{x:Type vm:StepItem}">
-                    <Button Command="{Binding Command}" Margin="0,0,8,0" Padding="12,8" HorizontalContentAlignment="Left">
+                    <Button Command="{Binding Command}" Margin="0,0,8,0" Padding="12,8" HorizontalContentAlignment="Left" HorizontalAlignment="Stretch">
                         <Button.Style>
                             <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
                                 <Style.Triggers>
@@ -177,7 +177,8 @@
                 </Border>
 
                 <!-- Bảng chương -->
-                <ListView ItemsSource="{Binding Chapters}" MouseDoubleClick="OnRowDoubleClick" x:Name="ChapterList">
+                <ListView ItemsSource="{Binding Chapters}" MouseDoubleClick="OnRowDoubleClick" x:Name="ChapterList"
+                          SizeChanged="OnListSizeChanged">
                     <ListView.View>
                         <GridView>
                             <GridViewColumn Width="70">
@@ -194,7 +195,7 @@
                                     </DataTemplate>
                                 </GridViewColumn.CellTemplate>
                             </GridViewColumn>
-                            <GridViewColumn Header="{s:T w_col_chapter}" Width="260">
+                            <GridViewColumn Header="{s:T w_col_chapter}" Width="260" x:Name="ChapterColumn">
                                 <GridViewColumn.CellTemplate>
                                     <DataTemplate DataType="{x:Type vm:ChapterRow}">
                                         <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" ToolTip="{Binding File}" />

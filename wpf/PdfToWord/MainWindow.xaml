@@ -49,8 +49,9 @@
         </DockPanel>
 
         <!-- Nội dung trang -->
+        <!-- Màn hình rất rộng: giới hạn bề ngang nội dung và căn giữa, tránh dòng chữ / bảng dài lê thê -->
         <ContentControl Grid.Column="1" Grid.Row="0" Content="{Binding CurrentPage}" Margin="16,16,24,8"
-                        Focusable="False" />
+                        MaxWidth="1500" HorizontalAlignment="Stretch" Focusable="False" />
 
         <!-- Thanh trạng thái: luôn thấy tiến độ dù đang ở trang nào -->
         <Border Grid.Row="1" Grid.ColumnSpan="2" BorderThickness="0,1,0,0"

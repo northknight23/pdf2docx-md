@@ -88,6 +88,13 @@ public partial class App : Application
     static async Task SnapshotAsync(MainWindow window, MainViewModel vm, string dir)
     {
         System.IO.Directory.CreateDirectory(dir);
+        if (Environment.GetEnvironmentVariable("PDF2WORD_SNAPSHOT_SIZE") is { Length: > 0 } size
+            && size.Split('x') is [var sw, var sh] && double.TryParse(sw, out var w) && double.TryParse(sh, out var h))
+        {
+            window.Width = w;
+            window.Height = h;
+            await Task.Delay(500);
+        }
         if (Environment.GetEnvironmentVariable("PDF2WORD_SNAPSHOT_PDF") is { Length: > 0 } pdf)
             await vm.Convert.LoadPdfAsync(pdf);
         if (Environment.GetEnvironmentVariable("PDF2WORD_SNAPSHOT_FOLDER") is { Length: > 0 } folder)

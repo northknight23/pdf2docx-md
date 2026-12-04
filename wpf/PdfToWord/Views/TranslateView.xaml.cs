@@ -8,6 +8,10 @@ public partial class TranslateView : UserControl
 {
     public TranslateView() => InitializeComponent();
 
+    /// <summary>Cột "Chương" giãn theo bề ngang bảng (các cột khác giữ cỡ cố định).</summary>
+    void OnListSizeChanged(object sender, System.Windows.SizeChangedEventArgs e) =>
+        ColumnFill.Fill(ChapterList, ChapterColumn, 220);
+
     /// <summary>Nháy đúp một chương → mở Explorer, chọn sẵn file .md của chương đó.</summary>
     void OnRowDoubleClick(object sender, MouseButtonEventArgs e)
     {
