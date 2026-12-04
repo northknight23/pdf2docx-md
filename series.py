@@ -115,8 +115,16 @@ def glossary_for(folder, fallback=None):
     return fallback
 
 
+KEPT = "kept"  # sync_volume_glossary: không chép đè vì sổ tay bộ ngắn hơn hẳn sổ tay riêng của tập
+SHRINK_LIMIT = 0.5
+
+
 def sync_volume_glossary(folder):
-    """Tập trong bộ truyện: chép sổ tay bộ đè lên _so-tay-dich.md của tập. Trả về True nếu có chép."""
+    """Tập trong bộ truyện: chép sổ tay bộ đè lên _so-tay-dich.md của tập. Trả về True nếu có chép.
+
+    Lớp chặn: nếu sổ tay của tập là sổ tay riêng (không phải bản sao do tool chép) và sổ tay bộ ngắn hơn một nửa
+    → KHÔNG chép đè, trả về KEPT để báo người dùng (vd. bộ vừa tạo bằng sổ tay mẫu trống trong khi các tập đã có
+    sổ tay đầy đủ — chép đè sẽ làm mất hết quy tắc dịch)."""
     s = find_series(folder)
     if not s or not os.path.isfile(glossary_path(s)) or not os.path.isdir(folder):
         return False
@@ -128,6 +136,9 @@ def sync_volume_glossary(folder):
             current = f.read()
         if _strip_copy_header(current) == master:
             return False
+        own = not current.startswith("<!-- Bản sao sổ tay của bộ truyện")
+        if own and len(master.strip()) < SHRINK_LIMIT * len(current.strip()):
+            return KEPT
         backup = os.path.join(folder, BACKUP_NAME)
         if not current.startswith("<!-- Bản sao sổ tay của bộ truyện") and not os.path.exists(backup):
             shutil.copyfile(dest, backup)  # sổ tay riêng người dùng từng sửa cho tập này: giữ lại một bản

@@ -43,6 +43,7 @@ static class DevSelfTest
             await PythonCommandTest(vm);
             await FindSourcePdfTest(vm, pdf);
             await NearbyImagesTest(vm, dir);
+            NewSeriesDefaultTest();
         }
         catch (Exception e)
         {
@@ -180,6 +181,20 @@ static class DevSelfTest
         await Task.Delay(100);
         Append((w.IsVisible ? "FAIL" : "PASS") + $" window hidden {sw.ElapsedMilliseconds} ms after Close (busy={vm.IsBusy})");
         Application.Current.Exit += (_, _) => Append($"app exited {sw.ElapsedMilliseconds} ms after Close; WINWORD now {AutomationWordCount()}");
+    }
+
+    /// <summary>Thêm bộ truyện cho thư mục đã có tập dịch → mặc định lấy sổ tay đầy đủ nhất của các tập;
+    /// chọn sổ tay mẫu trống thì có cảnh báo. (Chỉ đọc thư mục, không tạo bộ.)</summary>
+    static void NewSeriesDefaultTest()
+    {
+        Say("--- new series default glossary test");
+        var root = @"E:\mushoku bản dịch";
+        if (!Directory.Exists(root)) { Say("SKIP no data folder"); return; }
+        var ns = new NewSeriesViewModel([]) { Dir = root };
+        Check(ns.GlossarySource.EndsWith("_so-tay-dich.md") && ns.Warning.Length == 0,
+              $"default = richest volume glossary ({ns.GlossarySource}, {File.ReadAllLines(ns.GlossarySource).Length} lines)");
+        ns.GlossarySource = "";
+        Check(ns.Warning.Length > 0, "choosing the empty template warns: " + ns.Warning);
     }
 
     /// <summary>Ảnh nằm cạnh thư mục tập → trang Ảnh phát hiện; "Thêm các ảnh này" chép vào anh-thay-the và gợi ý số ảnh.</summary>

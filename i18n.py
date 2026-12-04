@@ -332,6 +332,9 @@ STRINGS = {
         "w_img_add": "Thêm ảnh…",
         "w_img_nearby": "Có {n} ảnh nằm cạnh thư mục dịch ({dir}) chưa có trong ảnh thay thế. Thêm vào để app gợi ý vị trí?",
         "w_img_nearby_add": "Thêm các ảnh này",
+        "warn_glossary_kept": "Sổ tay của bộ \"{series}\" ngắn hơn hẳn sổ tay riêng của tập này, nên tool GIỮ NGUYÊN sổ tay của tập (không chép đè). Hãy cập nhật sổ tay bộ ở trang Sổ tay (vd. chép nội dung sổ tay của tập vào).",
+        "w_ns_gl_volume": "Sổ tay của tập: {name} ({n} dòng) — đầy đủ nhất",
+        "w_ns_template_warn": "Thư mục này đã có {n} tập dịch, mỗi tập có sổ tay riêng. Chọn sổ tay mẫu trống thì sổ tay bộ sẽ thiếu hết quy tắc dịch — nên chọn \"Sổ tay của tập\".",
         "w_err_timeout": "Phần xử lý Python không trả lời sau {sec} giây (lệnh {cmd}) nên đã bị dừng. Hãy thử lại; nếu vẫn lỗi, kiểm tra file đang mở có bị hỏng không.",
     },
     "en": {
@@ -651,6 +654,9 @@ STRINGS = {
         "w_img_add": "Add images…",
         "w_img_nearby": "{n} image(s) next to the translation folder ({dir}) aren't in the replacements yet. Add them so the app can suggest where they go?",
         "w_img_nearby_add": "Add these images",
+        "warn_glossary_kept": "The \"{series}\" series glossary is much shorter than this volume's own glossary, so the tool KEPT the volume's glossary (no overwrite). Update the series glossary on the Glossary page (e.g. paste the volume's glossary into it).",
+        "w_ns_gl_volume": "Volume glossary: {name} ({n} lines) — the most complete",
+        "w_ns_template_warn": "This folder already has {n} translated volume(s), each with its own glossary. An empty template would leave the series glossary without any rules — pick \"Volume glossary\" instead.",
         "w_err_timeout": "The Python backend did not answer within {sec} seconds (command {cmd}) and was stopped. Try again; if it keeps happening, check whether the file is damaged.",
     },
 }

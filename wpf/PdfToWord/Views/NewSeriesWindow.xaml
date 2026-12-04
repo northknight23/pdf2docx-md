@@ -25,6 +25,8 @@
         <ComboBox ItemsSource="{Binding GlossaryChoices}" DisplayMemberPath="Label" SelectedValuePath="Value"
                   SelectedValue="{Binding GlossarySource}" />
 
+        <TextBlock Text="{Binding Warning}" Foreground="{DynamicResource SystemFillColorCautionBrush}" Margin="0,8,0,0"
+                   TextWrapping="Wrap" Visibility="{Binding Warning, Converter={StaticResource Vis}}" />
         <TextBlock Text="{Binding Error}" Foreground="{DynamicResource SystemFillColorCriticalBrush}" Margin="0,10,0,0"
                    TextWrapping="Wrap" Visibility="{Binding Error, Converter={StaticResource Vis}}" />
 

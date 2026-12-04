@@ -553,10 +553,17 @@ def _export_for_translation(job, rep):
         n = translate.export_book(book, job["out"], os.path.basename(job["pdf"]),
                                   series.glossary_for(job["out"], GLOSSARY_FILE),
                                   skip_pages=book.stats.get("skipped_pages"))
-        series.sync_volume_glossary(job["out"])  # tập thuộc bộ truyện: sổ tay = bản sao sổ tay bộ
+        _sync_glossary(job["out"], rep)  # tập thuộc bộ truyện: sổ tay = bản sao sổ tay bộ
     except OSError as e:
         raise ConvertError("err_io", detail=str(e))
     rep.send("done", job["out"], "st_exported", {"n": n, "name": os.path.basename(job["out"])})
+
+
+def _sync_glossary(folder, rep):
+    """Đồng bộ sổ tay bộ → tập; báo nếu lớp chặn giữ lại sổ tay riêng (đầy đủ hơn) của tập."""
+    import series
+    if series.sync_volume_glossary(folder) == series.KEPT:
+        rep.warn("warn_glossary_kept", series=series.info(series.find_series(folder))["name"])
 
 
 def _import_translation(job, rep):
@@ -569,7 +576,7 @@ def _import_translation(job, rep):
     if not translate.is_export_folder(folder):
         raise ConvertError("err_tr_not_folder", path=folder)
     try:
-        series.sync_volume_glossary(folder)  # mục "Từ cấm" lấy theo sổ tay bộ mới nhất
+        _sync_glossary(folder, rep)  # mục "Từ cấm" lấy theo sổ tay bộ mới nhất
     except OSError as e:
         raise ConvertError("err_io", detail=str(e))
     try:
@@ -616,7 +623,7 @@ def _auto_translate(job, rep):
     rep.status("st_starting")
     try:
         import series
-        series.sync_volume_glossary(folder)  # dịch theo sổ tay bộ mới nhất
+        _sync_glossary(folder, rep)  # dịch theo sổ tay bộ mới nhất
         autotranslate.run(folder, job.get("model", "opus"), rep, GLOSSARY_FILE)
     except autotranslate.CliError as e:
         raise ConvertError(e.key, **e.params)
