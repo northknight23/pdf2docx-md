@@ -274,6 +274,16 @@ static class DevSelfTest
         vm.Translate.OnSeriesChanged();
         var t2 = vm.Translate.PdfText;
         Check(t2.Contains(SeriesInfo.Name(seriesB)), "PDF outside any series → will ask about current series: " + t2);
+        // Đang mở đúng tập của PDF (tên thư mục khác, nằm ở nơi khác) → xuất vào chính tập đang mở
+        var vol14 = Path.Combine(root, "full", "series", "vol14", "vol 14 - ban dich");
+        if (Directory.Exists(vol14) && vm.Pdf.Path.EndsWith("vol 14-dich.pdf"))
+        {
+            var savedFolder = vm.ExportFolder;
+            vm.ExportFolder = vol14;
+            vm.Translate.OnSeriesChanged();
+            Check(vm.Translate.PdfText.Contains(vol14), "open volume of this PDF → exports into it: " + vm.Translate.PdfText);
+            vm.ExportFolder = savedFolder;
+        }
         vm.CurrentSeries = savedSeries;
         vm.Convert.OutDir = savedOut;
     }

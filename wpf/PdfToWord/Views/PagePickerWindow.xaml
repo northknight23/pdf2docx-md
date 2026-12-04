@@ -12,6 +12,8 @@
         <StackPanel DockPanel.Dock="Top">
             <TextBlock Text="{s:T w_pp_title}" FontSize="22" FontWeight="SemiBold" />
             <TextBlock Style="{StaticResource Hint}" Text="{Binding PdfName}" FontSize="13" Margin="0,2,0,0" />
+            <TextBlock Text="{Binding Destination}" FontSize="13" FontWeight="SemiBold" Margin="0,4,0,0" TextWrapping="Wrap"
+                       Visibility="{Binding Destination, Converter={StaticResource Vis}}" />
             <TextBlock Style="{StaticResource Hint}" Text="{s:T w_pp_hint}" FontSize="13" Margin="0,8,0,10" />
             <DockPanel>
                 <TextBlock DockPanel.Dock="Left" Style="{StaticResource Label}" Text="{s:T w_pp_skip_label}" />

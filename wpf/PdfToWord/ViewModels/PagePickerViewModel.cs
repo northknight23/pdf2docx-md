@@ -22,6 +22,9 @@ public partial class PagePickerViewModel : ObservableObject
     public ObservableCollection<PageTile> Pages { get; } = [];
     public string PdfName { get; }
 
+    /// <summary>Thư mục sẽ xuất vào (hiện ở đầu cửa sổ để biết trước, tránh tạo nhầm tập mới).</summary>
+    public string Destination { get; init; } = "";
+
     [ObservableProperty] private string _rangeText = "";
     [ObservableProperty] private string _summary = "";
     [ObservableProperty] private string _error = "";

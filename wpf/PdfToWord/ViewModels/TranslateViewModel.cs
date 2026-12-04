@@ -82,8 +82,34 @@ public partial class TranslateViewModel : ObservableObject, IPage
     /// bộ → đề xuất xuất vào bộ đang dùng (SeriesFolder, IntoCurrent = true) và hỏi người dùng trước.</summary>
     record ExportPlanInfo(string Folder, string? SeriesFolder, bool IntoCurrent);
 
+    /// <summary>"Mushoku Tensei_Redundant Reincarnation Vol. 3.pdf" ~ "Mushoku Tensei Redundant Reincarnation Vol. 3.pdf"</summary>
+    public static string NormalizeName(string name) =>
+        new string(Path.GetFileNameWithoutExtension(name).ToLowerInvariant().Where(char.IsLetterOrDigit).ToArray());
+
+    /// <summary>Tên PDF nguồn ghi trong book.json của một tập; null nếu không đọc được.</summary>
+    public static string? SourceOf(string folder)
+    {
+        try
+        {
+            using var f = File.OpenRead(Path.Combine(folder, "_du-lieu", "book.json"));
+            using var doc = System.Text.Json.JsonDocument.Parse(f);
+            return doc.RootElement.TryGetProperty("source", out var s) ? s.GetString() : null;
+        }
+        catch (Exception)
+        {
+            return null;
+        }
+    }
+
+    static bool SourceMatches(string folder, string pdfPath) =>
+        SourceOf(folder) is string src && NormalizeName(src) == NormalizeName(pdfPath);
+
     ExportPlanInfo? ExportPlan(string pdfPath)
     {
+        // Đang mở đúng tập của PDF này (book.json ghi tên PDF nguồn) → xuất lại vào chính tập đó, dù thư mục
+        // không nằm cạnh PDF hay tên khác một dấu "_" (vd. "Vol. 3.pdf" ↔ "Mushoku Tensei Redundant… - ban dich")
+        if (HasFolder && SourceMatches(Folder, pdfPath))
+            return new ExportPlanInfo(Folder, null, false);
         var outDir = Main.Convert.OutDir.Trim().Trim('"');
         if (outDir.Length == 0) outDir = Path.GetDirectoryName(pdfPath) ?? "";
         if (outDir.Length == 0) return null;
@@ -291,7 +317,10 @@ public partial class TranslateViewModel : ObservableObject, IPage
         var initial = previous ?? (cv.RangeCustom && cv.From >= 1 && cv.To >= cv.From
             ? Enumerable.Range(1, pdf.Pages).Where(p => p < cv.From || p > cv.To).ToList()
             : []);
-        var picker = new PagePickerViewModel(pdf.Path, pdf.Pages, initial);
+        var picker = new PagePickerViewModel(pdf.Path, pdf.Pages, initial)
+        {
+            Destination = Loc.T("w_tr_export_to", ("path", folder)),
+        };
         var window = new Views.PagePickerWindow(picker) { Owner = System.Windows.Application.Current.MainWindow };
         if (window.ShowDialog() != true) return;
         var skip = picker.SkippedPages;
