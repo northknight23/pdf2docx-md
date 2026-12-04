@@ -364,6 +364,26 @@ static class DevSelfTest
             g.Text = g.Text.Replace("| Zzz Term | Từ Zzz |", "| Zzz Term | Từ Zzz Mới |");
             g.SelectedTab = 0;
             Check(g.Terms.Any(t => t.Vi == "Từ Zzz Mới"), "markdown edits re-read when switching back to a table tab");
+
+            // Lịch sử: so sánh + khôi phục bản đầu tiên (sổ tay mẫu lúc tạo bộ)
+            g.LoadCommand.Execute(null);
+            var hv = new GlossaryHistoryViewModel(gl, g.Text);
+            await hv.LoadAsync();
+            Check(hv.Items.Count >= 3, $"history lists {hv.Items.Count} versions");
+            hv.Selected = hv.Items[^1];
+            for (var i = 0; i < 50 && hv.VersionText.Length == 0; i++) await Task.Delay(100);
+            Check(hv.Diff.Any(l => l.Kind == '-' && l.Text.Contains("Term399")) && hv.Summary.Length > 0,
+                  "diff vs current shows removed terms: " + hv.Summary);
+            var oldest = hv.VersionText;
+            g.Restore(oldest, hv.Selected.Label);
+            Check(!g.IsDirty && File.ReadAllText(gl).Replace("\r\n", "\n") == oldest.Replace("\r\n", "\n"), "restore saves the old version: " + g.Message);
+            var hv2 = new GlossaryHistoryViewModel(gl, g.Text);
+            await hv2.LoadAsync();
+            Check(hv2.Items.Count == hv.Items.Count + 1, "the replaced version went into history");
+            var same = GlossaryHistoryViewModel.Compare("a\nb\nc\n", "a\nb\nc\n");
+            var d = GlossaryHistoryViewModel.Compare("a\nb\nc\nd\ne\nf\ng\nh\n", "a\nb\nc\nX\ne\nf\ng\nh\n", 1);
+            Check(same.All(l => l.Kind == '…') && d.Count(l => l.Kind == '-') == 1 && d.Count(l => l.Kind == '+') == 1
+                  && d.Any(l => l.Kind == '…'), "diff: one change, context folded");
         }
         finally
         {

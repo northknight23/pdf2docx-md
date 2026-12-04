@@ -131,6 +131,16 @@ public partial class App : Application
             await Snap(pw, dir, "page_picker");
             pw.Close();
         }
+        if (Environment.GetEnvironmentVariable("PDF2WORD_SNAPSHOT_HISTORY") is { Length: > 0 } glFile)
+        {
+            // Cửa sổ Lịch sử sổ tay (không modal để chụp được)
+            var hvm = new GlossaryHistoryViewModel(glFile, System.IO.File.ReadAllText(glFile));
+            var hw = new Views.GlossaryHistoryWindow(hvm) { Owner = window };
+            hw.Show();
+            await Task.Delay(3000);
+            await Snap(hw, dir, "glossary_history");
+            hw.Close();
+        }
         if (vm.Translate.HasFolder && Environment.GetEnvironmentVariable("PDF2WORD_SNAPSHOT_LANGSWITCH") is { Length: > 0 })
         {
             vm.GoTo(vm.Images);

@@ -58,6 +58,7 @@
                         <Button Style="{StaticResource Accent}" Content="{s:T w_save}" Command="{Binding SaveCommand}"
                                 Padding="16,6" Margin="8,0,0,4" />
                         <Button Content="{s:T w_reload}" Command="{Binding LoadCommand}" Margin="8,0,0,4" />
+                        <Button Content="{s:T w_hist_button}" Command="{Binding HistoryCommand}" Margin="8,0,0,4" />
                         <Button Content="{s:T w_gl_copy}" Command="{Binding CopyForClaudeCommand}" Margin="8,0,0,4" />
                         <Button Content="{s:T w_gl_sync_all}" Command="{Binding SyncAllCommand}" Margin="8,0,0,4"
                                 Visibility="{Binding IsSeriesMode, Converter={StaticResource Vis}}" />

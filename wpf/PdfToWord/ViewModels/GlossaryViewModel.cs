@@ -361,6 +361,26 @@ public partial class GlossaryViewModel(MainViewModel main) : ObservableObject, I
         _ = RefreshStatusAsync();
     }
 
+    /// <summary>Lịch sử: các bản đã cất mỗi lần lưu; khôi phục = lưu bản đó (bản hiện tại lại vào lịch sử).</summary>
+    [RelayCommand]
+    void History()
+    {
+        if (_loadedPath.Length == 0) return;
+        FlushRender();
+        var hvm = new GlossaryHistoryViewModel(_loadedPath, Text);
+        var w = new Views.GlossaryHistoryWindow(hvm) { Owner = System.Windows.Application.Current.MainWindow };
+        if (w.ShowDialog() == true && hvm.RestoreText is string t) Restore(t, hvm.Selected?.Label ?? "");
+    }
+
+    /// <summary>Khôi phục một bản cũ: thay nội dung rồi lưu luôn (đang có thay đổi chưa lưu → hỏi trước).</summary>
+    public void Restore(string text, string label)
+    {
+        if (!CanLeave()) return;
+        Text = text.Replace("\r\n", "\n");
+        Save();
+        if (!IsDirty) Message = Loc.T("w_hist_restored", ("time", label));
+    }
+
     [RelayCommand]
     void OpenEditor()
     {
