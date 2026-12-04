@@ -38,6 +38,7 @@ static class DevSelfTest
             await BrokenBackendTest(vm, dir);
             LanguageComboTest(vm);
             ExportPlanTest(vm, dir);
+            await GlossarySwitchTest(vm, dir);
         }
         catch (Exception e)
         {
@@ -173,6 +174,46 @@ static class DevSelfTest
         await Task.Delay(100);
         Append((w.IsVisible ? "FAIL" : "PASS") + $" window hidden {sw.ElapsedMilliseconds} ms after Close (busy={vm.IsBusy})");
         Application.Current.Exit += (_, _) => Append($"app exited {sw.ElapsedMilliseconds} ms after Close; WINWORD now {AutomationWordCount()}");
+    }
+
+    /// <summary>Đổi sổ tay khi chưa lưu: Huỷ = ở lại (giữ chữ đang sửa), Không = bỏ, Có = lưu rồi đổi.</summary>
+    static async Task GlossarySwitchTest(MainViewModel vm, string dir)
+    {
+        Say("--- glossary switch test");
+        var vol = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(dir))!, "remap", "v18 - ban dich");
+        var file = Path.Combine(vol, "_so-tay-dich.md");
+        if (!File.Exists(file) || SeriesInfo.Find(vol) != null) { Say("SKIP test volume missing"); return; }
+        var original = File.ReadAllText(file);
+        var savedFolder = vm.ExportFolder;
+        vm.ExportFolder = vol;
+        vm.GoTo(vm.Glossary);
+        vm.Glossary.Mode = "folder";
+        await Task.Delay(200);
+        var g = vm.Glossary;
+
+        g.Text = original + "\nTHỬ-HUỶ";
+        Dialogs.SinkSaveAnswer = null;            // Huỷ
+        g.Mode = "tool";
+        await Task.Delay(300);
+        Check(g.Mode == "folder" && g.Text.EndsWith("THỬ-HUỶ") && g.IsDirty, $"cancel keeps editing (mode={g.Mode})");
+
+        Dialogs.SinkSaveAnswer = false;           // Không = bỏ
+        g.Mode = "tool";
+        await Task.Delay(300);
+        Check(g.Mode == "tool" && !g.IsDirty && !g.Text.Contains("THỬ-HUỶ") && File.ReadAllText(file) == original,
+              "No discards and switches; file unchanged");
+
+        g.Mode = "folder";
+        await Task.Delay(200);
+        g.Text = g.Text + "\nTHỬ-LƯU";
+        Dialogs.SinkSaveAnswer = true;            // Có = lưu
+        g.Mode = "tool";
+        await Task.Delay(300);
+        Check(g.Mode == "tool" && File.ReadAllText(file).Contains("THỬ-LƯU"), "Yes saves then switches");
+
+        File.WriteAllText(file, original);        // trả lại như cũ
+        Dialogs.SinkSaveAnswer = true;
+        vm.ExportFolder = savedFolder;
     }
 
     /// <summary>Xuất nhầm bộ: PDF nằm trong bộ A trong khi đang dùng bộ B → vẫn xuất vào A (không kéo sang B);

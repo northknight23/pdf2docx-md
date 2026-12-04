@@ -80,15 +80,36 @@ public partial class GlossaryViewModel(MainViewModel main) : ObservableObject, I
         else Load();
     }
 
-    partial void OnModeChanging(string value)
+    bool _cancelSwitch, _restoring;
+
+    partial void OnModeChanging(string? oldValue, string newValue)
     {
-        // Đổi sổ tay khi chưa lưu: hỏi có bỏ thay đổi không; "Không" → lưu rồi mới đổi
-        if (IsDirty && !Dialogs.Confirm(Loc.T("w_ask_discard"))) Save();
+        // Đổi sổ tay khi chưa lưu: Có = lưu rồi đổi · Không = bỏ thay đổi rồi đổi · Huỷ = ở lại sổ tay đang sửa
+        if (_restoring || !IsDirty || string.IsNullOrEmpty(oldValue)) return;
+        switch (Dialogs.AskSave(Loc.T("w_ask_save_glossary")))
+        {
+            case true: Save(); _cancelSwitch = IsDirty; break; // lưu không được → ở lại
+            case false: break;
+            default: _cancelSwitch = true; break;
+        }
     }
 
-    partial void OnModeChanged(string value)
+    partial void OnModeChanged(string? oldValue, string newValue)
     {
         OnPropertyChanged(nameof(IsSeriesMode));
+        if (_restoring) return;
+        if (_cancelSwitch)
+        {
+            // Không huỷ được việc đổi giá trị ngay trong lúc đổi → trả lại ở lượt sau, giữ nguyên chữ đang sửa
+            _cancelSwitch = false;
+            System.Windows.Application.Current.Dispatcher.BeginInvoke(() =>
+            {
+                _restoring = true;
+                Mode = oldValue ?? "";
+                _restoring = false;
+            });
+            return;
+        }
         Load();
     }
 
@@ -147,8 +168,16 @@ public partial class GlossaryViewModel(MainViewModel main) : ObservableObject, I
     public bool CanLeave()
     {
         if (!IsDirty) return true;
-        if (!Dialogs.Confirm(Loc.T("w_ask_discard"), warning: true)) return false;
-        Load();
-        return true;
+        switch (Dialogs.AskSave(Loc.T("w_ask_save_glossary")))
+        {
+            case true:
+                Save();
+                return !IsDirty; // lưu không được → ở lại
+            case false:
+                Load();
+                return true;
+            default:
+                return false;
+        }
     }
 }

@@ -13,6 +13,9 @@ public static class Dialogs
     /// <summary>Chỉ dùng khi tự kiểm tra: hộp thoại không hiện ra mà ghi vào đây (Confirm trả về true).</summary>
     public static Action<string>? Sink { get; set; }
 
+    /// <summary>Tự kiểm tra: câu trả lời giả cho AskSave (true lưu / false bỏ / null huỷ).</summary>
+    public static bool? SinkSaveAnswer { get; set; } = true;
+
     static bool Sunk(string kind, string text)
     {
         if (Sink == null) return false;
@@ -43,6 +46,19 @@ public static class Dialogs
     public static bool Confirm(string text, bool warning = false) =>
         Sunk("confirm", text) || MessageBox.Show(Owner!, text, Loc.T("title_confirm"), MessageBoxButton.YesNo,
                         warning ? MessageBoxImage.Warning : MessageBoxImage.Question) == MessageBoxResult.Yes;
+
+    /// <summary>Có thay đổi chưa lưu: true = lưu, false = bỏ thay đổi, null = huỷ (ở lại).</summary>
+    public static bool? AskSave(string text)
+    {
+        if (Sunk("asksave", text)) return SinkSaveAnswer;
+        return MessageBox.Show(Owner!, text, Loc.T("title_confirm"), MessageBoxButton.YesNoCancel,
+                               MessageBoxImage.Warning) switch
+        {
+            MessageBoxResult.Yes => true,
+            MessageBoxResult.No => false,
+            _ => null,
+        };
+    }
 
     public static string? PickPdf(string initialDir)
     {
