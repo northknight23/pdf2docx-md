@@ -330,6 +330,16 @@ def cmd_thumbs(args):
     key = hashlib.sha1(f"{os.path.abspath(pdf)}|{st.st_size}|{st.st_mtime_ns}".encode("utf-8")).hexdigest()[:16]
     out = os.path.join(root, key)
     os.makedirs(out, exist_ok=True)
+    os.utime(out)  # đánh dấu vừa dùng
+    # Dọn ảnh nhỏ của các PDF không mở lại trong 30 ngày (bộ nhớ đệm không phình mãi)
+    import shutil
+    import time
+    try:
+        for d in os.scandir(root):
+            if d.is_dir() and d.path != out and time.time() - d.stat().st_mtime > 30 * 86400:
+                shutil.rmtree(d.path, ignore_errors=True)
+    except OSError:
+        pass
     files = []
     try:
         with pymupdf.open(pdf) as doc:

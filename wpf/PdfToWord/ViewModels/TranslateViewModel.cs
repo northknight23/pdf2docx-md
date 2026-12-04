@@ -66,25 +66,33 @@ public partial class TranslateViewModel : ObservableObject, IPage
     void RenderPdf()
     {
         PdfText = Main.Pdf == null ? Loc.T("w_tr_no_pdf") : Loc.T("w_tr_pdf", ("name", Path.GetFileName(Main.Pdf.Path)));
-        if (Main.Pdf != null && ExportTarget(Main.Pdf.Path) is { } target && SeriesInfo.IsSeries(Main.CurrentSeries)
-            && SeriesInfo.IsInside(target, Main.CurrentSeries))
-            PdfText += "  ·  " + Loc.T("w_tr_export_to", ("path", target));
+        if (Main.Pdf != null && ExportPlan(Main.Pdf.Path) is { } plan)
+            PdfText += "  ·  " + (plan.IntoCurrent
+                ? Loc.T("w_tr_export_ask", ("name", SeriesInfo.Name(Main.CurrentSeries)))
+                : Loc.T("w_tr_export_to", ("path", plan.Folder)));
         var s = SeriesInfo.Find(Folder);
         SeriesText = !HasFolder ? "" : s != null ? Loc.T("w_tr_series", ("name", SeriesInfo.Name(s))) : Loc.T("w_tr_no_series");
     }
 
     public void OnSeriesChanged() => RenderPdf();
 
-    /// <summary>Thư mục xuất cho một PDF: cạnh PDF (thư mục Lưu vào) như trước; nhưng nếu đang dùng một bộ truyện
-    /// mà thư mục đó nằm ngoài bộ → xuất vào thẳng thư mục bộ truyện để tập mới thuộc bộ.</summary>
-    string? ExportTarget(string pdfPath)
+    /// <summary>Nơi xuất một PDF.
+    /// Folder = cạnh PDF (thư mục "Lưu vào"). Nếu thư mục đó đã nằm trong một bộ truyện (bất kỳ bộ nào) → giữ nguyên:
+    /// tập thuộc đúng bộ chứa PDF, không bao giờ bị kéo sang bộ khác. Chỉ khi nó KHÔNG thuộc bộ nào mà đang dùng một
+    /// bộ → đề xuất xuất vào bộ đang dùng (SeriesFolder, IntoCurrent = true) và hỏi người dùng trước.</summary>
+    record ExportPlanInfo(string Folder, string? SeriesFolder, bool IntoCurrent);
+
+    ExportPlanInfo? ExportPlan(string pdfPath)
     {
         var outDir = Main.Convert.OutDir.Trim().Trim('"');
         if (outDir.Length == 0) outDir = Path.GetDirectoryName(pdfPath) ?? "";
         if (outDir.Length == 0) return null;
-        var series = Main.CurrentSeries;
-        if (SeriesInfo.IsSeries(series) && !SeriesInfo.IsInside(outDir, series)) outDir = series;
-        return Path.Combine(outDir, Path.GetFileNameWithoutExtension(pdfPath) + " - ban dich");
+        var name = Path.GetFileNameWithoutExtension(pdfPath) + " - ban dich";
+        var beside = Path.Combine(outDir, name);
+        var current = Main.CurrentSeries;
+        if (SeriesInfo.Find(outDir) != null || !SeriesInfo.IsSeries(current))
+            return new ExportPlanInfo(beside, null, false);
+        return new ExportPlanInfo(beside, Path.Combine(current, name), true);
     }
 
     [RelayCommand]
@@ -262,7 +270,15 @@ public partial class TranslateViewModel : ObservableObject, IPage
         var outDir = cv.ValidOutDir();
         if (outDir == null) return;
         var pdf = Main.Pdf!;
-        var folder = ExportTarget(pdf.Path)!;
+        var plan = ExportPlan(pdf.Path)!;
+        var folder = plan.Folder;
+        if (plan.IntoCurrent)
+        {
+            // PDF không thuộc bộ nào: hỏi có đưa tập mới vào bộ đang dùng không (Không = xuất cạnh PDF như thường)
+            if (Dialogs.Confirm(Loc.T("w_tr_export_into_series", ("name", SeriesInfo.Name(Main.CurrentSeries)),
+                                      ("series", plan.SeriesFolder), ("beside", plan.Folder))))
+                folder = plan.SeriesFolder!;
+        }
         var manifest = Path.Combine(folder, "_du-lieu", "book.json");
         var exported = File.Exists(manifest);
         if (exported && !Dialogs.Confirm(Loc.T("ask_reexport", ("path", folder)), warning: true))
@@ -271,7 +287,7 @@ public partial class TranslateViewModel : ObservableObject, IPage
         // Bước 0: chọn trang. Mặc định = trang đã bỏ ở lần xuất trước; chưa xuất bao giờ → các trang
         // nằm ngoài khoảng "từ … đến …" ở trang Chuyển đổi (nếu có chọn khoảng).
         var previous = exported ? ReadSkipPages(manifest) : null;
-        var initial = previous ?? (cv.RangeCustom
+        var initial = previous ?? (cv.RangeCustom && cv.From >= 1 && cv.To >= cv.From
             ? Enumerable.Range(1, pdf.Pages).Where(p => p < cv.From || p > cv.To).ToList()
             : []);
         var picker = new PagePickerViewModel(pdf.Path, pdf.Pages, initial);
@@ -314,7 +330,7 @@ public partial class TranslateViewModel : ObservableObject, IPage
             Dialogs.Info(Loc.T("info_cli_nothing"));
             return;
         }
-        var chapters = Chapters.Count(c => c.State != ChapterState.Done);
+        var chapters = Chapters.Count(c => c.State is ChapterState.None or ChapterState.Partial);
         if (!Dialogs.Confirm(Loc.T("ask_cli_start", ("model", Model), ("path", Folder), ("missing", missing),
                                    ("total", total), ("chapters", chapters))))
             return;

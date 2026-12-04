@@ -232,6 +232,29 @@ def export_book(book, folder, source_name, glossary=None, skip_pages=None):
         f.write(GUIDE.format(glossary=GLOSSARY_NAME, done=DONE_DIR, report=REPORT_NAME,
                              orig=ORIG_IMG_DIR, repl=REPLACE_DIR))
 
+    # Chương bỏ qua lưu theo tên file ("05 - Chapter 3.md"). Xuất lại với danh sách trang bỏ khác thì số thứ tự
+    # chương có thể đổi → dò lại theo tiêu đề chương (trùng tiêu đề thì theo thứ tự xuất hiện).
+    old_skip = load_skipped(folder)
+    if old_skip and os.path.isfile(os.path.join(folder, DATA_DIR, "book.json")):
+        try:
+            with open(os.path.join(folder, DATA_DIR, "book.json"), encoding="utf-8") as f:
+                old_chapters = json.load(f)["chapters"]
+            keys = []          # (tiêu đề, lần xuất hiện thứ mấy) của các chương bị bỏ qua
+            seen = Counter()
+            for ch in old_chapters:
+                seen[ch["title"]] += 1
+                if ch["file"] in old_skip:
+                    keys.append((ch["title"], seen[ch["title"]]))
+            seen = Counter()
+            new_skip = []
+            for ch in chapter_info:
+                seen[ch["title"]] += 1
+                if (ch["title"], seen[ch["title"]]) in keys:
+                    new_skip.append(ch["file"])
+            save_skipped(folder, new_skip)
+        except (OSError, ValueError, KeyError):
+            pass  # không đọc được bản cũ → giữ nguyên danh sách
+
     # Chuyển vào thư mục đích: thay file gốc cũ, giữ da-dich/ và sổ tay người dùng đã sửa
     os.makedirs(os.path.join(folder, DONE_DIR), exist_ok=True)
     os.makedirs(os.path.join(folder, REPLACE_DIR), exist_ok=True)

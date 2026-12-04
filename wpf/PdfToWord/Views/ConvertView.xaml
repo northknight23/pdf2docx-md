@@ -126,9 +126,9 @@
                                 <RadioButton GroupName="range" Content="{s:T range_custom}" IsChecked="{Binding RangeCustom}" />
                                 <StackPanel Orientation="Horizontal" Margin="12,0,0,0" IsEnabled="{Binding RangeCustom}">
                                     <TextBlock Style="{StaticResource Label}" Text="{s:T range_from}" Margin="0,0,6,0" />
-                                    <TextBox Width="70" Text="{Binding From}" />
+                                    <TextBox Width="70" Text="{Binding FromText, UpdateSourceTrigger=PropertyChanged}" />
                                     <TextBlock Style="{StaticResource Label}" Text="{s:T range_to}" Margin="10,0,6,0" />
-                                    <TextBox Width="70" Text="{Binding To}" />
+                                    <TextBox Width="70" Text="{Binding ToText, UpdateSourceTrigger=PropertyChanged}" />
                                 </StackPanel>
                             </StackPanel>
                             <TextBlock Grid.Row="2" Grid.Column="1" Style="{StaticResource Hint}" Text="{s:T range_word_note}"

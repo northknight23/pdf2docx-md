@@ -37,6 +37,7 @@ static class DevSelfTest
             await RefreshRaceTest(vm);
             await BrokenBackendTest(vm, dir);
             LanguageComboTest(vm);
+            ExportPlanTest(vm, dir);
         }
         catch (Exception e)
         {
@@ -142,6 +143,36 @@ static class DevSelfTest
             Say($"{exe}: status = {vm.StatusText}");
         }
         Backend.PythonCommand = saved;
+    }
+
+    /// <summary>Xuất nhầm bộ: PDF nằm trong bộ A trong khi đang dùng bộ B → vẫn xuất vào A (không kéo sang B);
+    /// PDF không thuộc bộ nào → hỏi có đưa vào bộ đang dùng không.</summary>
+    static void ExportPlanTest(MainViewModel vm, string dir)
+    {
+        Say("--- export plan test");
+        var root = Path.GetDirectoryName(Path.GetFullPath(dir))!;
+        var seriesA = Path.Combine(root, "lib", "mushoku");     // bộ chứa PDF
+        var seriesB = Path.Combine(root, "full", "series");      // bộ đang dùng
+        if (!SeriesInfo.IsSeries(seriesA) || !SeriesInfo.IsSeries(seriesB) || vm.Pdf == null)
+        {
+            Say("SKIP test series not found");
+            return;
+        }
+        var savedSeries = vm.CurrentSeries;
+        var savedOut = vm.Convert.OutDir;
+        vm.CurrentSeries = seriesB;
+        vm.Convert.OutDir = Path.Combine(seriesA, "xa tuc vol 2");
+        vm.Translate.OnSeriesChanged();
+        var t1 = vm.Translate.PdfText;
+        Check(t1.Contains(Path.Combine(seriesA, "xa tuc vol 2")) && !t1.Contains(seriesB),
+              "PDF in series A while using B → exports into A: " + t1);
+        vm.Convert.OutDir = Path.Combine(root, "plain");
+        Directory.CreateDirectory(vm.Convert.OutDir);
+        vm.Translate.OnSeriesChanged();
+        var t2 = vm.Translate.PdfText;
+        Check(t2.Contains(SeriesInfo.Name(seriesB)), "PDF outside any series → will ask about current series: " + t2);
+        vm.CurrentSeries = savedSeries;
+        vm.Convert.OutDir = savedOut;
     }
 
     /// <summary>Lỗi 2: đổi ngôn ngữ thì ô Ngôn ngữ không được trống.</summary>

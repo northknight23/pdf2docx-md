@@ -30,8 +30,21 @@ public partial class ConvertViewModel : ObservableObject
     [ObservableProperty] private bool _stripRunning;
     [ObservableProperty] private bool _exactLayout;
     [ObservableProperty] private bool _rangeCustom;
-    [ObservableProperty] private int _from = 1;
-    [ObservableProperty] private int _to = 1;
+    // Ô "từ / đến" giữ nguyên chữ người dùng gõ; kiểm tra khi bấm chạy (gõ sai → báo lỗi, không lặng lẽ dùng số cũ)
+    [ObservableProperty] private string _fromText = "1";
+    [ObservableProperty] private string _toText = "1";
+
+    public int From
+    {
+        get => int.TryParse(FromText.Trim(), out var v) ? v : 0;
+        set => FromText = value.ToString();
+    }
+
+    public int To
+    {
+        get => int.TryParse(ToText.Trim(), out var v) ? v : 0;
+        set => ToText = value.ToString();
+    }
     [ObservableProperty] private string _outDir;
     [ObservableProperty] private string _outName = "";
 

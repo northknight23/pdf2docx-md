@@ -144,8 +144,14 @@ public partial class MainViewModel : ObservableObject
         if (FooterItems.Contains(item)) SelectedFooter = item; else SelectedNav = item;
     }
 
-    public void AddSeriesDir(string dir)
+    /// <summary>Thêm bộ vào thư viện. automatic = tự thêm vì vừa mở một tập của bộ: không thêm lại bộ mà người dùng
+    /// đã chủ động gỡ khỏi danh sách.</summary>
+    public void AddSeriesDir(string dir, bool automatic = false)
     {
+        var removed = AppSettings.GetList("series_removed");
+        if (automatic && removed.Any(d => string.Equals(d, dir, StringComparison.OrdinalIgnoreCase))) return;
+        if (!automatic && removed.RemoveAll(d => string.Equals(d, dir, StringComparison.OrdinalIgnoreCase)) > 0)
+            AppSettings.SetList("series_removed", removed);
         if (SeriesDirs.Any(d => string.Equals(d, dir, StringComparison.OrdinalIgnoreCase))) return;
         SeriesDirs.Add(dir);
         AppSettings.SetList("series_dirs", SeriesDirs);
@@ -155,6 +161,9 @@ public partial class MainViewModel : ObservableObject
     {
         SeriesDirs.RemoveAll(d => string.Equals(d, dir, StringComparison.OrdinalIgnoreCase));
         AppSettings.SetList("series_dirs", SeriesDirs);
+        var removed = AppSettings.GetList("series_removed");
+        if (!removed.Any(d => string.Equals(d, dir, StringComparison.OrdinalIgnoreCase)))
+            AppSettings.SetList("series_removed", [.. removed, dir]);
         if (string.Equals(CurrentSeries, dir, StringComparison.OrdinalIgnoreCase)) CurrentSeries = "";
     }
 
@@ -170,7 +179,7 @@ public partial class MainViewModel : ObservableObject
     {
         if (!string.IsNullOrEmpty(value)) AppSettings.Set("last_export_dir", value);
         // Mở một tập nằm trong bộ truyện chưa có trong thư viện → tự thêm bộ đó vào thư viện
-        if (SeriesInfo.Find(value) is string s) AddSeriesDir(s);
+        if (SeriesInfo.Find(value) is string s) AddSeriesDir(s, automatic: true);
         Translate.OnFolderChanged();
         Images.OnFolderChanged();
         Glossary.OnFolderChanged();
