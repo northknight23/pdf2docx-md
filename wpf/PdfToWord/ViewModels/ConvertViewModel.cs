@@ -125,7 +125,10 @@ public partial class ConvertViewModel : ObservableObject
         if (path.Length == 0) return;
         path = Path.GetFullPath(Environment.ExpandEnvironmentVariables(path));
         PdfPath = path;
-        var png = Path.Combine(Path.GetTempPath(), $"pdf2word-preview-{Environment.ProcessId}.png");
+        // Mỗi lần nạp một file ảnh xem trước riêng + số thứ tự: nạp hai PDF gần như cùng lúc (thả hai lần, Enter
+        // hai lần) thì chỉ kết quả của lần nạp SAU CÙNG được dùng, và hai lần không ghi đè cùng một file ảnh.
+        var seq = ++_loadSeq;
+        var png = Path.Combine(Path.GetTempPath(), $"pdf2word-preview-{Environment.ProcessId}-{seq}.png");
         JsonObject info;
         try
         {
@@ -133,14 +136,21 @@ public partial class ConvertViewModel : ObservableObject
         }
         catch (BackendException e)
         {
+            if (seq != _loadSeq) return;
             Main.Pdf = null;
             Preview = null;
             RenderInfo();
             Dialogs.Error(e);
             return;
         }
+        if (seq != _loadSeq)
+        {
+            TryDelete(png); // đã có lần nạp mới hơn
+            return;
+        }
         var pdf = new PdfInfo(info["path"]!.GetValue<string>(), info["pages"]!.GetValue<int>(),
                               info["size"]!.GetValue<long>(), info["has_text"]!.GetValue<bool>(), png);
+        if (Main.Pdf?.Png is string oldPng && oldPng != png) TryDelete(oldPng);
         Main.Pdf = pdf;
         Preview = LoadBitmap(png);
         PdfPath = pdf.Path;
@@ -155,6 +165,13 @@ public partial class ConvertViewModel : ObservableObject
         RangeCustom = false;
         RenderInfo();
         AppSettings.Set("last_pdf_dir", Path.GetDirectoryName(pdf.Path));
+    }
+
+    int _loadSeq;
+
+    static void TryDelete(string path)
+    {
+        try { File.Delete(path); } catch (Exception) { /* file tạm, xoá được thì thôi */ }
     }
 
     /// <summary>Ảnh không khoá file (được ghi đè ở lần chọn PDF sau).</summary>

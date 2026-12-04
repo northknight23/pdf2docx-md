@@ -39,6 +39,7 @@ static class DevSelfTest
             LanguageComboTest(vm);
             ExportPlanTest(vm, dir);
             await GlossarySwitchTest(vm, dir);
+            await DoubleLoadTest(vm, pdf);
         }
         catch (Exception e)
         {
@@ -174,6 +175,20 @@ static class DevSelfTest
         await Task.Delay(100);
         Append((w.IsVisible ? "FAIL" : "PASS") + $" window hidden {sw.ElapsedMilliseconds} ms after Close (busy={vm.IsBusy})");
         Application.Current.Exit += (_, _) => Append($"app exited {sw.ElapsedMilliseconds} ms after Close; WINWORD now {AutomationWordCount()}");
+    }
+
+    /// <summary>Nạp hai PDF gần như cùng lúc: chỉ lần nạp sau cùng được dùng.</summary>
+    static async Task DoubleLoadTest(MainViewModel vm, string first)
+    {
+        Say("--- double load test");
+        var second = Path.Combine(Path.GetDirectoryName(first)!, "vol 18 - dịch.pdf");
+        if (!File.Exists(second)) { Say("SKIP second pdf missing"); return; }
+        var a = vm.Convert.LoadPdfAsync(first);
+        var b = vm.Convert.LoadPdfAsync(second);
+        await Task.WhenAll(a, b);
+        Check(vm.Pdf?.Path == Path.GetFullPath(second) && vm.Pdf.Pages == 95, $"last load wins ({vm.Pdf?.Path}, {vm.Pdf?.Pages} pages)");
+        Check(vm.Pdf != null && File.Exists(vm.Pdf.Png) && vm.Convert.Preview != null, "preview image of the last PDF");
+        await vm.Convert.LoadPdfAsync(first); // trả lại PDF ban đầu cho các bài sau
     }
 
     /// <summary>Đổi sổ tay khi chưa lưu: Huỷ = ở lại (giữ chữ đang sửa), Không = bỏ, Có = lưu rồi đổi.</summary>
