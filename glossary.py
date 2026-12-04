@@ -12,6 +12,7 @@ Trạng thái sổ tay của một tập trong bộ truyện (status):
 
 import datetime
 import os
+import re
 
 import series
 import translate
@@ -172,3 +173,80 @@ def save_and_sync(path, text):
     if os.path.basename(path) == series.SERIES_GLOSSARY and series.is_series(d):
         res.update(sync_series(d))
     return res
+
+
+# ---------------------------------------------------------------------------
+# Kiểm tra trước khi lưu (cùng cách đọc với terms.glossary_terms và translate._load_glossary_rules)
+# ---------------------------------------------------------------------------
+
+_BULLET = re.compile(r"^\s*[-*]\s*(.+?)\s*(?:(?:→|->|=>)\s*(.+?))?\s*$")
+
+
+def _cells(line):
+    return [c.strip() for c in line.strip().strip("|").split("|")]
+
+
+def _is_separator(cells):
+    return all(set(c) <= set("-: ") for c in cells)
+
+
+def check(text):
+    """Lỗi hay gặp trong sổ tay: [{"key": khoá i18n, "params": {...}}]. Không sửa gì."""
+    import terms
+    issues = []
+    section = ""
+    header_n = None
+    seen = {}       # thuật ngữ (casefold) → (dòng, cách dịch)
+    banned = {}     # từ cấm (casefold) → dòng
+    for no, line in enumerate(text.replace("\r\n", "\n").split("\n"), 1):
+        if line.startswith("#"):
+            title = line.lstrip("#").strip().lower()
+            section = ("terms" if "thuật ngữ" in title else "banned" if title.startswith("từ cấm")
+                       else "address" if title.startswith("xưng hô") and line.startswith("## ") else "")
+            header_n = None
+            continue
+        if section in ("terms", "address") and line.strip().startswith("|"):
+            cells = _cells(line)
+            if header_n is None:
+                header_n = len(cells)
+                continue
+            if _is_separator(cells):
+                continue
+            if len(cells) != header_n:
+                issues.append({"key": "gl_chk_cells", "params": {"line": no, "n": header_n, "got": len(cells),
+                                                                "text": line.strip()[:80]}})
+            if section != "terms" or len(cells) < 2:
+                continue
+            en_parts = [terms._clean_cell(x) for x in cells[0].split("·")]
+            vi_parts = [terms._clean_cell(x) for x in cells[1].split("·")]
+            if len(vi_parts) > 1 and len(vi_parts) != len(en_parts):
+                issues.append({"key": "gl_chk_pair", "params": {"line": no, "en": len(en_parts), "vi": len(vi_parts),
+                                                               "text": line.strip()[:80]}})
+                continue
+            pairs = list(zip(en_parts, vi_parts)) if len(vi_parts) > 1 else [(e, vi_parts[0]) for e in en_parts]
+            for en, vi in pairs:
+                for alt in en.split(","):
+                    alt = alt.strip()
+                    if not alt or not re.fullmatch(r"[A-Za-z][A-Za-z'’\- ]*", alt):
+                        continue
+                    k = alt.casefold()
+                    if k in seen:
+                        first, vi0 = seen[k]
+                        same = vi0.casefold() == vi.casefold()
+                        issues.append({"key": "gl_chk_dup" if same else "gl_chk_conflict",
+                                       "params": {"term": alt, "line": no, "first": first, "vi": vi, "vi0": vi0}})
+                    else:
+                        seen[k] = (no, vi)
+        elif section == "banned":
+            m = _BULLET.match(line)
+            if not m:
+                continue
+            bad = m.group(1).strip("`\"“”")
+            if "(" in bad or ")" in bad:
+                issues.append({"key": "gl_chk_banned_note", "params": {"line": no, "text": line.strip()[:80]}})
+            k = bad  # từ cấm phân biệt hoa/thường khi có chữ hoa (như tool kiểm tra)
+            if k in banned:
+                issues.append({"key": "gl_chk_banned_dup", "params": {"line": no, "first": banned[k], "text": bad}})
+            else:
+                banned[k] = no
+    return issues

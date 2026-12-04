@@ -1,3 +1,6 @@
+using System.Collections.ObjectModel;
+using System.Collections.Specialized;
+using System.ComponentModel;
 using System.IO;
 using System.Text;
 using System.Text.Json.Nodes;
@@ -26,6 +29,21 @@ public partial class GlossaryViewModel(MainViewModel main) : ObservableObject, I
     [ObservableProperty] private bool _statusWarn;
     /// <summary>Tập đang mở có sổ tay riêng dài hơn sổ tay bộ → hiện nút "Dùng sổ tay của tập này cho cả bộ".</summary>
     [ObservableProperty] private bool _canAdopt;
+
+    /// <summary>Tab đang mở: 0 Thuật ngữ · 1 Xưng hô · 2 Từ cấm · 3 Văn phong &amp; quy tắc · 4 Markdown.</summary>
+    [ObservableProperty] private int _selectedTab;
+    [ObservableProperty] private string _rulesText = "";
+
+    public ObservableCollection<TermRow> Terms { get; } = [];
+    public ObservableCollection<AddressRow> Address { get; } = [];
+    public ObservableCollection<BannedRow> Banned { get; } = [];
+    public string TermsHeader => Loc.T("w_gl_tab_terms") + $" ({Terms.Count})";
+    public string AddressHeader => Loc.T("w_gl_tab_address") + $" ({Address.Count})";
+    public string BannedHeader => Loc.T("w_gl_tab_banned") + $" ({Banned.Count})";
+
+    const int MarkdownTab = 4;
+    GlossaryDoc _doc = GlossaryDoc.Parse("");
+    bool _parsing, _rendering, _needParse, _renderQueued, _hooked;
 
     bool _loading;
     string _loadedPath = "";
@@ -194,6 +212,95 @@ public partial class GlossaryViewModel(MainViewModel main) : ObservableObject, I
         if (_loading) return;
         IsDirty = true;
         Message = Loc.T("w_gl_dirty");
+        if (_rendering) return;
+        // Sửa ở tab Markdown: đọc lại bảng khi chuyển sang tab khác (không đọc lại mỗi lần gõ)
+        _needParse = true;
+        if (SelectedTab != MarkdownTab) ParseText();
+    }
+
+    partial void OnSelectedTabChanged(int value)
+    {
+        if (value == MarkdownTab) FlushRender();
+        else if (_needParse) ParseText();
+    }
+
+    partial void OnRulesTextChanged(string value) => QueueRender();
+
+    // ---- Bảng ⇄ Markdown -------------------------------------------------------------------------------
+
+    void Hook()
+    {
+        if (_hooked) return;
+        _hooked = true;
+        foreach (var col in new INotifyCollectionChanged[] { Terms, Address, Banned })
+            col.CollectionChanged += OnRowsChanged;
+    }
+
+    void OnRowsChanged(object? sender, NotifyCollectionChangedEventArgs e)
+    {
+        if (e.NewItems != null)
+            foreach (INotifyPropertyChanged r in e.NewItems) r.PropertyChanged += OnRowChanged;
+        if (e.OldItems != null)
+            foreach (INotifyPropertyChanged r in e.OldItems) r.PropertyChanged -= OnRowChanged;
+        OnPropertyChanged(nameof(TermsHeader));
+        OnPropertyChanged(nameof(AddressHeader));
+        OnPropertyChanged(nameof(BannedHeader));
+        QueueRender();
+    }
+
+    void OnRowChanged(object? sender, PropertyChangedEventArgs e) => QueueRender();
+
+    /// <summary>Đọc Markdown → các bảng + phần văn bản.</summary>
+    void ParseText()
+    {
+        Hook();
+        _parsing = true;
+        try
+        {
+            _doc = GlossaryDoc.Parse(Text);
+            Reset(Terms, _doc.Terms);
+            Reset(Address, _doc.Address);
+            Reset(Banned, _doc.Banned);
+            RulesText = _doc.Rules;
+            _needParse = false;
+            _renderQueued = false;
+        }
+        finally
+        {
+            _parsing = false;
+        }
+    }
+
+    static void Reset<T>(ObservableCollection<T> col, List<T> items)
+    {
+        col.Clear();
+        foreach (var r in items) col.Add(r);
+    }
+
+    void QueueRender()
+    {
+        if (_parsing || _renderQueued) return;
+        _renderQueued = true;
+        System.Windows.Application.Current?.Dispatcher.BeginInvoke(FlushRender, System.Windows.Threading.DispatcherPriority.Background);
+    }
+
+    /// <summary>Ghép các bảng + phần văn bản → Markdown (chỉ khi có sửa ở bảng).</summary>
+    void FlushRender()
+    {
+        if (!_renderQueued || _parsing) return;
+        _renderQueued = false;
+        var t = _doc.Render(Terms, Address, Banned, RulesText);
+        if (t == Text.Replace("\r\n", "\n")) return;
+        _rendering = true;
+        try
+        {
+            Text = t;
+        }
+        finally
+        {
+            _rendering = false;
+        }
+        _doc = GlossaryDoc.Parse(t); // cấu trúc mới (vd. vừa thêm mục); các dòng đang sửa giữ nguyên
     }
 
     [RelayCommand]
@@ -204,7 +311,8 @@ public partial class GlossaryViewModel(MainViewModel main) : ObservableObject, I
         try
         {
             _loadedPath = FilePath;
-            Text = File.Exists(_loadedPath) ? File.ReadAllText(_loadedPath, Encoding.UTF8) : "";
+            Text = File.Exists(_loadedPath) ? File.ReadAllText(_loadedPath, Encoding.UTF8).Replace("\r\n", "\n") : "";
+            ParseText();
             IsDirty = false;
             Message = _loadedPath;
         }
@@ -224,10 +332,20 @@ public partial class GlossaryViewModel(MainViewModel main) : ObservableObject, I
     void Save()
     {
         if (_loadedPath.Length == 0) return;
+        FlushRender();
         var path = _loadedPath;
         var text = Text.Replace("\r\n", "\n");
         try
         {
+            // Kiểm tra lỗi hay gặp trước khi lưu: dòng bảng hỏng, thuật ngữ trùng / mâu thuẫn, từ cấm có ghi chú…
+            var chk = Task.Run(() => Backend.CallWithInputAsync(["glossary-check"], text)).GetAwaiter().GetResult();
+            if (chk["issues"] is JsonArray { Count: > 0 } issues)
+            {
+                var items = string.Join("\n", issues.Take(15).Select(i =>
+                    "• " + Loc.T(i!["key"]!.GetValue<string>(), i["params"] as JsonObject)));
+                if (issues.Count > 15) items += "\n" + Loc.T("more_warnings", ("n", issues.Count - 15));
+                if (!Dialogs.Confirm(Loc.T("w_gl_check_ask", ("n", issues.Count), ("items", items)), warning: true)) return;
+            }
             var r = Task.Run(() => Backend.CallWithInputAsync(["glossary-save", path], text)).GetAwaiter().GetResult();
             IsDirty = false;
             var n = r["updated"]?.GetValue<int>() ?? 0;

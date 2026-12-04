@@ -89,8 +89,84 @@
         <TextBlock DockPanel.Dock="Bottom" Style="{StaticResource Hint}" Text="{Binding Message}" Margin="0,6,0,0"
                    TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
 
-        <TextBox Text="{Binding Text, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" AcceptsTab="True"
-                 TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" VerticalContentAlignment="Top"
-                 FontFamily="Cascadia Mono, Consolas" FontSize="13" Padding="10" />
+        <TabControl SelectedIndex="{Binding SelectedTab}">
+            <TabControl.Resources>
+                <Style x:Key="GlCell" TargetType="TextBlock">
+                    <Setter Property="TextWrapping" Value="Wrap" />
+                    <Setter Property="Margin" Value="4,3" />
+                </Style>
+                <Style x:Key="GlEdit" TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
+                    <Setter Property="TextWrapping" Value="Wrap" />
+                    <Setter Property="AcceptsReturn" Value="False" />
+                </Style>
+            </TabControl.Resources>
+            <TabItem Header="{Binding TermsHeader}">
+                <DockPanel>
+                    <TextBlock DockPanel.Dock="Top" Style="{StaticResource Hint}" Text="{s:T w_gl_terms_hint}" Margin="2,8,0,6" TextWrapping="Wrap" />
+                    <DataGrid ItemsSource="{Binding Terms}" AutoGenerateColumns="False" CanUserAddRows="True" CanUserDeleteRows="True"
+                              CanUserSortColumns="False" HeadersVisibility="Column" GridLinesVisibility="Horizontal"
+                              VerticalScrollBarVisibility="Auto" EnableRowVirtualization="True">
+                        <DataGrid.Columns>
+                        <DataGridTextColumn Header="{s:T w_gl_col_en}" Width="2*"
+                                            Binding="{Binding En, UpdateSourceTrigger=PropertyChanged}" ElementStyle="{StaticResource GlCell}" EditingElementStyle="{StaticResource GlEdit}" />
+                        <DataGridTextColumn Header="{s:T w_gl_col_vi}" Width="2*"
+                                            Binding="{Binding Vi, UpdateSourceTrigger=PropertyChanged}" ElementStyle="{StaticResource GlCell}" EditingElementStyle="{StaticResource GlEdit}" />
+                        <DataGridTextColumn Header="{s:T w_gl_col_note}" Width="3*"
+                                            Binding="{Binding Note, UpdateSourceTrigger=PropertyChanged}" ElementStyle="{StaticResource GlCell}" EditingElementStyle="{StaticResource GlEdit}" />
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </DockPanel>
+            </TabItem>
+            <TabItem Header="{Binding AddressHeader}">
+                <DockPanel>
+                    <TextBlock DockPanel.Dock="Top" Style="{StaticResource Hint}" Text="{s:T w_gl_address_hint}" Margin="2,8,0,6" TextWrapping="Wrap" />
+                    <DataGrid ItemsSource="{Binding Address}" AutoGenerateColumns="False" CanUserAddRows="True" CanUserDeleteRows="True"
+                              CanUserSortColumns="False" HeadersVisibility="Column" GridLinesVisibility="Horizontal"
+                              VerticalScrollBarVisibility="Auto" EnableRowVirtualization="True">
+                        <DataGrid.Columns>
+                        <DataGridTextColumn Header="{s:T w_gl_col_pair}" Width="2*"
+                                            Binding="{Binding Pair, UpdateSourceTrigger=PropertyChanged}" ElementStyle="{StaticResource GlCell}" EditingElementStyle="{StaticResource GlEdit}" />
+                        <DataGridTextColumn Header="{s:T w_gl_col_self}" Width="*"
+                                            Binding="{Binding Self, UpdateSourceTrigger=PropertyChanged}" ElementStyle="{StaticResource GlCell}" EditingElementStyle="{StaticResource GlEdit}" />
+                        <DataGridTextColumn Header="{s:T w_gl_col_call}" Width="*"
+                                            Binding="{Binding Call, UpdateSourceTrigger=PropertyChanged}" ElementStyle="{StaticResource GlCell}" EditingElementStyle="{StaticResource GlEdit}" />
+                        <DataGridTextColumn Header="{s:T w_gl_col_note}" Width="3*"
+                                            Binding="{Binding Note, UpdateSourceTrigger=PropertyChanged}" ElementStyle="{StaticResource GlCell}" EditingElementStyle="{StaticResource GlEdit}" />
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </DockPanel>
+            </TabItem>
+            <TabItem Header="{Binding BannedHeader}">
+                <DockPanel>
+                    <TextBlock DockPanel.Dock="Top" Style="{StaticResource Hint}" Text="{s:T w_gl_banned_hint}" Margin="2,8,0,6" TextWrapping="Wrap" />
+                    <DataGrid ItemsSource="{Binding Banned}" AutoGenerateColumns="False" CanUserAddRows="True" CanUserDeleteRows="True"
+                              CanUserSortColumns="False" HeadersVisibility="Column" GridLinesVisibility="Horizontal"
+                              VerticalScrollBarVisibility="Auto" EnableRowVirtualization="True">
+                        <DataGrid.Columns>
+                        <DataGridTextColumn Header="{s:T w_gl_col_bad}" Width="*"
+                                            Binding="{Binding Bad, UpdateSourceTrigger=PropertyChanged}" ElementStyle="{StaticResource GlCell}" EditingElementStyle="{StaticResource GlEdit}" />
+                        <DataGridTextColumn Header="{s:T w_gl_col_good}" Width="*"
+                                            Binding="{Binding Good, UpdateSourceTrigger=PropertyChanged}" ElementStyle="{StaticResource GlCell}" EditingElementStyle="{StaticResource GlEdit}" />
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </DockPanel>
+            </TabItem>
+            <TabItem Header="{s:T w_gl_tab_rules}">
+                <DockPanel>
+                    <TextBlock DockPanel.Dock="Top" Style="{StaticResource Hint}" Text="{s:T w_gl_rules_hint}" Margin="2,8,0,6" TextWrapping="Wrap" />
+                    <TextBox Text="{Binding RulesText, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" AcceptsTab="True"
+                             TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" VerticalContentAlignment="Top"
+                             FontFamily="Cascadia Mono, Consolas" FontSize="13" Padding="10" />
+                </DockPanel>
+            </TabItem>
+            <TabItem Header="{s:T w_gl_tab_md}">
+                <DockPanel>
+                    <TextBlock DockPanel.Dock="Top" Style="{StaticResource Hint}" Text="{s:T w_gl_md_hint}" Margin="2,8,0,6" TextWrapping="Wrap" />
+                    <TextBox Text="{Binding Text, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" AcceptsTab="True"
+                             TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" VerticalContentAlignment="Top"
+                             FontFamily="Cascadia Mono, Consolas" FontSize="13" Padding="10" />
+                </DockPanel>
+            </TabItem>
+        </TabControl>
     </DockPanel>
 </UserControl>

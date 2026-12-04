@@ -323,6 +323,12 @@ def cmd_glossary_save(args):
         emit({"error": "err_io", "params": {"detail": str(e)}})
 
 
+def cmd_glossary_check(_args):
+    """glossary-check — stdin: nội dung sổ tay. Trả về các lỗi hay gặp (dòng bảng hỏng, thuật ngữ trùng…)."""
+    import glossary
+    emit({"issues": glossary.check(sys.stdin.buffer.read().decode("utf-8-sig"))})
+
+
 def cmd_glossary_history(args):
     """glossary-history <file sổ tay> [mã bản] — danh sách các bản đã cất, hoặc nội dung một bản."""
     import glossary
@@ -448,7 +454,7 @@ def cmd_killword(args):
 
 COMMANDS = {"run": cmd_run, "info": cmd_info, "status": cmd_status, "images": cmd_images, "env": cmd_env,
             "strings": cmd_strings, "cleanup": cmd_cleanup, "skip": cmd_skip, "thumbs": cmd_thumbs, "library": cmd_library, "series-create": cmd_series_create, "editor-load": cmd_editor_load, "editor-save": cmd_editor_save, "retranslate": cmd_retranslate, "terms": cmd_terms, "term-add": cmd_term_add, "term-ignore": cmd_term_ignore,
-            "glossary-info": cmd_glossary_info, "glossary-save": cmd_glossary_save, "glossary-history": cmd_glossary_history,
+            "glossary-info": cmd_glossary_info, "glossary-save": cmd_glossary_save, "glossary-history": cmd_glossary_history, "glossary-check": cmd_glossary_check,
             "glossary-adopt": cmd_glossary_adopt, "series-sync": cmd_series_sync, "wordpids": cmd_wordpids, "killword": cmd_killword}
 
 

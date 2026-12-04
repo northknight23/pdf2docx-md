@@ -40,6 +40,7 @@ static class DevSelfTest
             ExportPlanTest(vm, dir);
             await GlossarySwitchTest(vm, dir);
             await GlossaryStatusTest(vm, dir);
+            GlossaryDocTest();
             await DoubleLoadTest(vm, pdf);
             await PythonCommandTest(vm);
             await FindSourcePdfTest(vm, pdf);
@@ -344,6 +345,25 @@ static class DevSelfTest
             g.SaveCommand.Execute(null);
             Check(!g.IsDirty && File.ReadAllText(Path.Combine(volB, "_so-tay-dich.md")).Contains("Từ mới"), "save syncs volumes: " + g.Message);
             Check(Directory.GetFiles(hist).Length == 2, "save adds a history entry");
+
+            // Bảng: thêm thuật ngữ + từ cấm (có ghi chú trong ngoặc → cảnh báo khi lưu)
+            g.SelectedTab = 0;
+            g.Terms.Add(new TermRow { En = "Zzz Term", Vi = "Từ Zzz" });
+            g.Banned.Add(new BannedRow { Bad = "Thần Kiếm (sai)", Good = "Kiếm Thần" });
+            await Task.Delay(400);
+            Check(g.IsDirty && g.Text.Contains("| Zzz Term | Từ Zzz |") && g.Text.Contains("## Từ cấm")
+                  && g.Text.Contains("- Thần Kiếm (sai) → Kiếm Thần"), "grid edits render into the markdown");
+            var prevSink = Dialogs.Sink;
+            string? asked = null;
+            Dialogs.Sink = m => { asked ??= m; prevSink?.Invoke(m); };
+            g.SaveCommand.Execute(null);
+            Dialogs.Sink = prevSink;
+            Check(asked != null && asked.Contains("ngoặc"), "save warns about the banned word note: " + asked?.Split('\n')[0]);
+            Check(File.ReadAllText(gl).Contains("Zzz Term"), "saved after confirming");
+            g.SelectedTab = 4;
+            g.Text = g.Text.Replace("| Zzz Term | Từ Zzz |", "| Zzz Term | Từ Zzz Mới |");
+            g.SelectedTab = 0;
+            Check(g.Terms.Any(t => t.Vi == "Từ Zzz Mới"), "markdown edits re-read when switching back to a table tab");
         }
         finally
         {
@@ -351,6 +371,39 @@ static class DevSelfTest
             vm.CurrentSeries = savedSeries;
             Directory.Delete(root, true);
         }
+    }
+
+    /// <summary>Sổ tay đọc thành bảng rồi ghép lại: không đổi nội dung (chỉ có thể đổi khoảng trắng trong dòng bảng).</summary>
+    static void GlossaryDocTest()
+    {
+        Say("--- glossary doc round-trip test");
+        var files = new[]
+        {
+            Path.Combine(Backend.AppDir, "so-tay-dich.md"), Path.Combine(Backend.AppDir, "so-tay-mau.md"),
+            @"E:\mushoku bản dịch\xa tuc vol 2\Mushoku Tensei_ Redundant Reincarnation Vol. 2 - ban dich\_so-tay-dich.md",
+        };
+        static string Norm(string t) => string.Join("\n", t.Replace("\r\n", "\n").Split('\n')
+            .Select(l => l.TrimStart().StartsWith('|') ? string.Join("|", l.Trim().Split('|').Select(c => c.Trim())) : l));
+        foreach (var f in files.Where(File.Exists))
+        {
+            var text = File.ReadAllText(f);
+            var doc = GlossaryDoc.Parse(text);
+            var back = doc.Render(doc.Terms, doc.Address, doc.Banned, doc.Rules);
+            var a = Norm(text).Split('\n');
+            var b = Norm(back).Split('\n');
+            var diff = Enumerable.Range(0, Math.Min(a.Length, b.Length)).FirstOrDefault(i => a[i] != b[i], -1);
+            Check(a.Length == b.Length && diff < 0,
+                  $"round-trip {Path.GetFileName(f)}: {doc.Terms.Count} terms, {doc.Address.Count} address, {doc.Banned.Count} banned"
+                  + (diff >= 0 ? $" — line {diff + 1}: '{a[diff]}' vs '{b[diff]}'" : a.Length != b.Length ? $" — {a.Length} vs {b.Length} lines" : ""));
+        }
+        var d = GlossaryDoc.Parse("# Sổ tay\n\nMở đầu.\n\n## Văn phong\n\n- viết gọn\n");
+        d.Terms.Add(new TermRow { En = "Man-God", Vi = "Nhân Thần", Note = "kẻ thù" });
+        d.Banned.Add(new BannedRow { Bad = "Thần Người", Good = "Nhân Thần" });
+        var r = d.Render(d.Terms, d.Address, d.Banned, d.Rules + "Thêm dòng.\n");
+        var d2 = GlossaryDoc.Parse(r);
+        Check(d2.Terms.Count == 1 && d2.Terms[0].Note == "kẻ thù" && d2.Banned.Count == 1 && d2.Banned[0].Good == "Nhân Thần"
+              && d2.Rules.Contains("Thêm dòng.") && d2.Rules.Contains("- viết gọn") && d2.Address.Count == 0,
+              "new sections created, rules text kept:\n" + r);
     }
 
     /// <summary>Xuất nhầm bộ: PDF nằm trong bộ A trong khi đang dùng bộ B → vẫn xuất vào A (không kéo sang B);
