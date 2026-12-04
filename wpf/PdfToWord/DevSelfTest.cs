@@ -41,6 +41,7 @@ static class DevSelfTest
             await GlossarySwitchTest(vm, dir);
             await DoubleLoadTest(vm, pdf);
             await PythonCommandTest(vm);
+            await FindSourcePdfTest(vm, pdf);
         }
         catch (Exception e)
         {
@@ -178,6 +179,20 @@ static class DevSelfTest
         await Task.Delay(100);
         Append((w.IsVisible ? "FAIL" : "PASS") + $" window hidden {sw.ElapsedMilliseconds} ms after Close (busy={vm.IsBusy})");
         Application.Current.Exit += (_, _) => Append($"app exited {sw.ElapsedMilliseconds} ms after Close; WINWORD now {AutomationWordCount()}");
+    }
+
+    /// <summary>Mở một tập trên trang Dịch → tool tự tìm và nạp PDF gốc của tập (tên lệch một dấu "_" vẫn khớp).</summary>
+    static async Task FindSourcePdfTest(MainViewModel vm, string backPdf)
+    {
+        Say("--- find source pdf test");
+        var vol3 = @"E:\mushoku bản dịch\xa tuc vol 3\Mushoku Tensei Redundant Reincarnation Vol. 3 - ban dich";
+        if (!Directory.Exists(vol3)) { Say("SKIP vol 3 missing"); return; }
+        var saved = vm.ExportFolder;
+        vm.ExportFolder = vol3;
+        await vm.Translate.FindSourcePdfAsync();
+        Check(vm.Pdf?.Path.EndsWith("Redundant Reincarnation Vol. 3.pdf") == true, "source PDF found and loaded: " + vm.Pdf?.Path);
+        vm.ExportFolder = saved;
+        await vm.Convert.LoadPdfAsync(backPdf);
     }
 
     /// <summary>Đổi "Lệnh Python" thì môi trường được kiểm tra lại ngay (không cần bấm Làm mới).</summary>

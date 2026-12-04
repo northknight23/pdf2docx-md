@@ -151,7 +151,7 @@ STRINGS = {
         "w_refresh": "Làm mới",
         "w_tr_none": "Chưa chọn thư mục dịch. Bấm Đổi… để chọn thư mục đã xuất, hoặc bấm Xuất .md theo chương để xuất từ PDF đang chọn.",
         "w_tr_pdf": "PDF để xuất: {name}",
-        "w_tr_no_pdf": "Chưa chọn PDF (chọn ở trang Chuyển đổi)",
+        "w_tr_no_pdf": "Chưa có PDF — bấm Chọn PDF… (tool cũng tự tìm PDF gốc của tập đang mở)",
         "w_m_done": "Đã dịch",
         "w_m_chapters": "Chương xong",
         "w_m_warn": "Cảnh báo",
@@ -317,6 +317,7 @@ STRINGS = {
         "w_tr_export_ask": "PDF không nằm trong bộ truyện nào — khi xuất sẽ hỏi có đưa vào bộ đang dùng ({name}) không",
         "w_tr_export_into_series": "PDF này không nằm trong bộ truyện nào.\n\nĐưa tập mới vào bộ đang dùng \"{name}\"?\n{series}\n\nChọn Không để xuất cạnh PDF như bình thường:\n{beside}",
         "w_ask_save_glossary": "Sổ tay có thay đổi chưa lưu. Lưu trước khi tiếp tục?\n\nCó = lưu · Không = bỏ các thay đổi · Huỷ = ở lại sửa tiếp",
+        "w_tr_pick_pdf": "Chọn PDF…",
         "w_err_timeout": "Phần xử lý Python không trả lời sau {sec} giây (lệnh {cmd}) nên đã bị dừng. Hãy thử lại; nếu vẫn lỗi, kiểm tra file đang mở có bị hỏng không.",
     },
     "en": {
@@ -455,7 +456,7 @@ STRINGS = {
         "w_refresh": "Refresh",
         "w_tr_none": "No translation folder selected. Click Change… to pick an exported folder, or click Export .md per chapter to export the current PDF.",
         "w_tr_pdf": "PDF to export: {name}",
-        "w_tr_no_pdf": "No PDF selected (choose one on the Convert page)",
+        "w_tr_no_pdf": "No PDF yet — click Choose PDF… (the open volume's source PDF is also looked up automatically)",
         "w_m_done": "Translated",
         "w_m_chapters": "Chapters done",
         "w_m_warn": "Warnings",
@@ -621,6 +622,7 @@ STRINGS = {
         "w_tr_export_ask": "The PDF isn't in any series — exporting will ask whether to put it into the series in use ({name})",
         "w_tr_export_into_series": "This PDF isn't in any series.\n\nPut the new volume into the series in use, \"{name}\"?\n{series}\n\nChoose No to export next to the PDF as usual:\n{beside}",
         "w_ask_save_glossary": "The glossary has unsaved changes. Save before continuing?\n\nYes = save · No = discard the changes · Cancel = keep editing",
+        "w_tr_pick_pdf": "Choose PDF…",
         "w_err_timeout": "The Python backend did not answer within {sec} seconds (command {cmd}) and was stopped. Try again; if it keeps happening, check whether the file is damaged.",
     },
 }

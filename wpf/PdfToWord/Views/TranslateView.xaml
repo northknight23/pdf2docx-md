@@ -39,7 +39,11 @@
                 </DockPanel>
                 <TextBlock Style="{StaticResource Hint}" Text="{Binding SeriesText}" Margin="0,6,0,0"
                            Visibility="{Binding SeriesText, Converter={StaticResource Vis}}" />
-                <TextBlock Style="{StaticResource Hint}" Text="{Binding PdfText}" Margin="0,2,0,0" TextWrapping="Wrap" />
+                <DockPanel Margin="0,4,0,0">
+                    <Button DockPanel.Dock="Right" Content="{s:T w_tr_pick_pdf}" Command="{Binding PickPdfCommand}"
+                            Padding="10,3" Margin="8,0,0,0" VerticalAlignment="Center" />
+                    <TextBlock Style="{StaticResource Hint}" Text="{Binding PdfText}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                </DockPanel>
                 <TextBlock Style="{StaticResource Hint}" Text="{Binding PagesSkippedText}" Margin="0,2,0,0"
                            Visibility="{Binding PagesSkippedText, Converter={StaticResource Vis}}" />
             </StackPanel>

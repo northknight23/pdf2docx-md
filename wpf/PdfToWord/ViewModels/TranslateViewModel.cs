@@ -53,7 +53,53 @@ public partial class TranslateViewModel : ObservableObject, IPage
 
     partial void OnModelChanged(string value) => AppSettings.Set("claude_model", value);
 
-    public void OnShown() => _ = RefreshAsync();
+    public void OnShown()
+    {
+        _ = RefreshAsync();
+        _ = FindSourcePdfAsync();
+    }
+
+    /// <summary>Tập đang mở chưa có PDF tương ứng được nạp → tìm PDF gốc (tên ghi trong book.json) quanh thư mục tập
+    /// và trong bộ truyện, nạp luôn — khỏi phải sang trang Chuyển đổi chọn lại.</summary>
+    public async Task FindSourcePdfAsync()
+    {
+        if (!HasFolder || Main.IsBusy) return;
+        if (Main.Pdf != null && SourceMatches(Folder, Main.Pdf.Path)) return;
+        if (SourceOf(Folder) is not string src) return;
+        var folder = Folder;
+        var found = await Task.Run(() => SearchPdf(folder, src));
+        if (found != null && folder == Folder && !Main.IsBusy
+            && (Main.Pdf == null || !SourceMatches(Folder, Main.Pdf.Path)))
+            await Main.Convert.LoadPdfAsync(found);
+    }
+
+    static string? SearchPdf(string folder, string source)
+    {
+        var want = NormalizeName(source);
+        var roots = new List<string>();
+        for (var d = Path.GetDirectoryName(folder); d != null && roots.Count < 2; d = Path.GetDirectoryName(d))
+            roots.Add(d);
+        if (SeriesInfo.Find(folder) is string s) roots.Add(s);
+        foreach (var root in roots.Distinct())
+        {
+            try
+            {
+                var hit = Directory.EnumerateFiles(root, "*.pdf", new EnumerationOptions
+                    { RecurseSubdirectories = true, MaxRecursionDepth = 3, IgnoreInaccessible = true })
+                    .FirstOrDefault(p => NormalizeName(p) == want);
+                if (hit != null) return hit;
+            }
+            catch (Exception) { /* thư mục không đọc được → thử chỗ khác */ }
+        }
+        return null;
+    }
+
+    [RelayCommand]
+    async Task PickPdfAsync()
+    {
+        var init = Main.Pdf != null ? Path.GetDirectoryName(Main.Pdf.Path)! : HasFolder ? Path.GetDirectoryName(Folder)! : "";
+        if (Dialogs.PickPdf(init) is string path) await Main.Convert.LoadPdfAsync(path);
+    }
 
     public void OnFolderChanged()
     {
@@ -61,6 +107,7 @@ public partial class TranslateViewModel : ObservableObject, IPage
         OnPropertyChanged(nameof(HasFolder));
         _status = null;
         Render();
+        if (Main.CurrentPage == this) _ = FindSourcePdfAsync();
     }
 
     void RenderPdf()
