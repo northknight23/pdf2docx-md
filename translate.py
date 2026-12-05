@@ -643,6 +643,32 @@ def import_folder(folder):
     return book, m, translations, warnings, "\n".join(report)
 
 
+def join_split_titles(items, translations):
+    """Tập xuất bằng bản cũ: tiêu đề "Chapter 1:" và tên chương "Year 499" là hai đoạn (PDF ngắt dòng) → khi ghép
+    file Word, nối thành một tiêu đề "Chương 1: Năm 499" (dùng bản dịch đã có, không cần xuất / dịch lại).
+    Bản xuất mới đã nối sẵn từ lúc đọc PDF (reflow._title_rest). Trả về số tiêu đề đã nối."""
+    joined, i = 0, 0
+    while i + 1 < len(items):
+        a, b = items[i], items[i + 1]
+        if (a["type"] == "para" and a.get("heading") and a.get("id") and b["type"] == "para" and b.get("id")
+                and reflow._BARE_CHAPTER.fullmatch(_plain(a["runs"]).strip())):
+            src = _plain(b["runs"]).strip()
+            looks_title = b.get("heading") or all(r[2] for r in b["runs"] if r[0].strip())
+            if src and len(src) <= 80 and src[-1] not in ".!?…\"”" and looks_title:
+                def glue(x, y):
+                    x = [list(r) for r in x]
+                    if x and y and not _plain(x).endswith(" "):
+                        x[-1][0] += " "
+                    return x + [list(r) for r in y]
+                a["runs"] = glue(a["runs"], b["runs"])
+                if a["id"] in translations or b["id"] in translations:
+                    translations[a["id"]] = glue(translations.get(a["id"], []), translations.pop(b["id"], []))
+                del items[i + 1]
+                joined += 1
+        i += 1
+    return joined
+
+
 def output_names(folder, source_name):
     stem = os.path.splitext(source_name)[0]
     return (os.path.join(folder, f"{stem} - tieng Viet.docx"),

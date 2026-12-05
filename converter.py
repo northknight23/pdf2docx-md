@@ -590,6 +590,7 @@ def _import_translation(job, rep):
     for key, params in warnings:
         rep.warn(key, **params)
 
+    book.stats["titles_joined"] = translate.join_split_titles(book.items, translations)  # chỉ khi ghép file Word
     vn_path, _ = translate.output_names(folder, m["source"])
     tmp = partial_paths(folder)["docx"]
     rep.progress(50, "st_saving")
