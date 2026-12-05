@@ -327,6 +327,11 @@ class _Builder:
                             continue
                         para = _Para(rest, centered=para.centered,
                                      first_indented=rest[0]["x0"] - left >= 0.5 * size)
+                if not boundary and self._title_rest(self.pending, para):
+                    # "Chapter 1:" + dòng dưới "Year 499" (cùng cỡ chữ) → một tiêu đề "Chapter 1: Year 499"
+                    self.pending.extend(para)
+                    self.stats["title_joined"] += 1
+                    continue
                 if not para.heading and not toc_here and self.layout.size_headings:
                     para.heading = self._size_heading(obj, para)
                 if boundary and self._continues(self.pending, para, indent_style):
@@ -338,6 +343,19 @@ class _Builder:
                     self.flush()
                     self.pending = para
                 boundary = False
+
+    @staticmethod
+    def _title_rest(heading, para):
+        """Tiêu đề chương mới có phần số ("Chapter 1:", "Chapter 10") và đoạn ngay sau là một dòng ngắn cùng cỡ chữ
+        (tên chương bị PDF ngắt xuống dòng) → nối vào tiêu đề. Không có điều kiện này thì "Chapter 10:" thành một
+        chương rỗng và dòng "Epilogue" bên dưới thành một chương riêng."""
+        if heading is None or not heading.heading or not _BARE_CHAPTER.fullmatch(heading.text.strip()):
+            return False
+        text = para.text.strip()
+        if not text or len(text) > 80 or len(para.lines) > 2 or text[-1:] in ".!?…\"”":
+            return False
+        size = lambda p: max((l["size"] for l in p.lines), default=0)
+        return abs(size(heading) - size(para)) <= 0.5
 
     @staticmethod
     def _unfinished(para):
@@ -399,6 +417,8 @@ class _Builder:
 _CHAPTER_TITLE = re.compile(
     r"^(chapter|chương|prologue|epilogue|interlude|afterword|side\s*story|extra(\s*chapter)?|bonus\s*(chapter|story)|"
     r"intermission|final\s*chapter)\b[\s\d:.\-–—IVXLC]*", re.I)
+# Tiêu đề chỉ có phần số, chưa có tên: "Chapter 1:", "Chapter 10", "Chương 3 —", "Part IV:"
+_BARE_CHAPTER = re.compile(r"(chapter|chương|part|phần)\s*([\d]+|[IVXLC]+)\s*[:.\-–—]?", re.I)
 
 
 def _match_toc(lines, entries):
